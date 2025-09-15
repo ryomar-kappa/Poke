@@ -7,8 +7,8 @@ import { useRoomStore } from '../stores/roomStore';
  * App.tsxからWebSocketコールバック処理を分離するために作成
  */
 export function useRoomWebSocket() {
-  const { setRoomCreatedCallback, setRoomJoinedCallback } = useWebSocketConnection();
-  const { handleRoomCreated, handleRoomJoined } = useRoomStore();
+  const { setRoomCreatedCallback, setRoomJoinedCallback, rooms } = useWebSocketConnection();
+  const { handleRoomCreated, handleRoomJoined, setRooms } = useRoomStore();
 
   // room_createdイベントのコールバック設定
   useEffect(() => {
@@ -25,4 +25,9 @@ export function useRoomWebSocket() {
       handleRoomJoined(roomId);
     });
   }, [setRoomJoinedCallback, handleRoomJoined]);
+
+  // rooms_updateイベント処理（WebSocketProviderから自動更新されるrooms配列を監視）
+  useEffect(() => {
+    setRooms(rooms);
+  }, [rooms, setRooms]);
 }
