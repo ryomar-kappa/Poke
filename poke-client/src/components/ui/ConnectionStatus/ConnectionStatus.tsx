@@ -1,4 +1,3 @@
-import React from 'react';
 import { useWebSocketConnection } from '../../../contexts/WebSocketContext';
 import styles from './ConnectionStatus.module.css';
 
@@ -11,7 +10,7 @@ export default function ConnectionStatus({
   showDetails = false, 
   className = '' 
 }: ConnectionStatusProps) {
-  const { connection, connect, disconnect, ping, isConnected, isConnecting, hasError } = useWebSocketConnection();
+  const { connection, connect, disconnect, ping, isConnected, isConnecting } = useWebSocketConnection();
 
   const getStatusClass = () => {
     switch (connection.status) {

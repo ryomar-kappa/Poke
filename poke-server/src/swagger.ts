@@ -15,7 +15,7 @@ export const swaggerOptions = {
     .swagger-ui .info .title { color: #3b82f6; }
     .swagger-ui .scheme-container { background: #f8fafc; padding: 10px; border-radius: 4px; }
   `,
-  customSiteTitle: "Poke Server API Documentation"
+  customSiteTitle: 'Poke Server API Documentation'
 };
 
 export { swaggerSpec, swaggerUi };

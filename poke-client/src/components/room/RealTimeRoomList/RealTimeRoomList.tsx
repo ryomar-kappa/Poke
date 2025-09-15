@@ -1,4 +1,3 @@
-import React from 'react';
 import { useWebSocketConnection } from '../../../contexts/WebSocketContext';
 import styles from './RealTimeRoomList.module.css';
 
@@ -7,7 +6,7 @@ interface RealTimeRoomListProps {
   userName: string;
 }
 
-export default function RealTimeRoomList({ onRoomSelect, userName }: RealTimeRoomListProps) {
+export default function RealTimeRoomList({ userName }: RealTimeRoomListProps) {
   const { isConnected } = useWebSocketConnection();
 
   if (!isConnected) {

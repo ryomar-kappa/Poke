@@ -3,9 +3,6 @@ import { WebSocketClient } from '../services/WebSocketClient';
 import type {
   WebSocketState,
   WebSocketConnectionState,
-  RoomInfo,
-  RoomBroadcastMessage,
-  BroadcastReceiveMessage,
   ServerMessage,
   EventHandlers,
 } from '../types/websocket';
@@ -13,11 +10,6 @@ import type {
 // === Action Types ===
 type WebSocketAction =
   | { type: 'UPDATE_CONNECTION'; payload: Partial<WebSocketConnectionState> }
-  | { type: 'SET_CURRENT_ROOM'; payload: RoomInfo | null }
-  | { type: 'UPDATE_ROOM_INFO'; payload: Partial<RoomInfo> }
-  | { type: 'ADD_ROOM_MESSAGE'; payload: RoomBroadcastMessage }
-  | { type: 'ADD_BROADCAST_MESSAGE'; payload: BroadcastReceiveMessage }
-  | { type: 'CLEAR_MESSAGES' }
   | { type: 'RESET_STATE' };
 
 // === Initial State ===
@@ -29,9 +21,6 @@ const initialState: WebSocketState = {
     lastPing: null,
     latency: null,
   },
-  currentRoom: null,
-  messages: [],
-  broadcastMessages: [],
 };
 
 // === Reducer ===
@@ -43,40 +32,6 @@ function webSocketReducer(state: WebSocketState, action: WebSocketAction): WebSo
         connection: { ...state.connection, ...action.payload },
       };
 
-    case 'SET_CURRENT_ROOM':
-      return {
-        ...state,
-        currentRoom: action.payload,
-        messages: action.payload ? state.messages : [], // ルーム退室時はメッセージをクリア
-      };
-
-    case 'UPDATE_ROOM_INFO':
-      return {
-        ...state,
-        currentRoom: state.currentRoom 
-          ? { ...state.currentRoom, ...action.payload }
-          : null,
-      };
-
-    case 'ADD_ROOM_MESSAGE':
-      return {
-        ...state,
-        messages: [...state.messages, action.payload].slice(-100), // 最新100件を保持
-      };
-
-    case 'ADD_BROADCAST_MESSAGE':
-      return {
-        ...state,
-        broadcastMessages: [...state.broadcastMessages, action.payload].slice(-50), // 最新50件を保持
-      };
-
-    case 'CLEAR_MESSAGES':
-      return {
-        ...state,
-        messages: [],
-        broadcastMessages: [],
-      };
-
     case 'RESET_STATE':
       return initialState;
 
@@ -85,254 +40,192 @@ function webSocketReducer(state: WebSocketState, action: WebSocketAction): WebSo
   }
 }
 
-// === Context ===
+// === Context Type ===
 interface WebSocketContextValue {
-  // State
-  state: WebSocketState;
-  client: WebSocketClient | null;
-  
-  // Connection methods
+  connection: WebSocketConnectionState;
   connect: () => Promise<void>;
   disconnect: () => void;
-  
-  // Room methods
-  createRoom: (roomId: string, roomName?: string, maxMembers?: number) => boolean;
-  joinRoom: (roomId: string) => boolean;
-  leaveRoom: () => boolean;
-  sendRoomMessage: (message: string) => boolean;
-  
-  // Other methods
-  broadcast: (message: string, data?: any) => boolean;
   ping: () => boolean;
-  
-  // Event handlers
-  onMessage: (handlers: Partial<EventHandlers>) => () => void;
+  isConnected: boolean;
+  isConnecting: boolean;
+  hasError: boolean;
+  connectionState: 'disconnected' | 'connecting' | 'connected' | 'error';
 }
 
+// === Context Creation ===
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
 
-// === Provider ===
+// === Provider Props ===
 interface WebSocketProviderProps {
   children: React.ReactNode;
-  url?: string;
-  autoConnect?: boolean;
+  url: string;
 }
 
-export function WebSocketProvider({ 
-  children, 
-  url = 'ws://localhost:8080', 
-  autoConnect = true 
-}: WebSocketProviderProps) {
+// === Provider Component ===
+export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   const [state, dispatch] = useReducer(webSocketReducer, initialState);
   const clientRef = useRef<WebSocketClient | null>(null);
+  const mountedRef = useRef(true);
 
-  // WebSocketクライアントの初期化
-  useEffect(() => {
-    const client = new WebSocketClient({ url });
-    clientRef.current = client;
-
-    // 接続状態の監視
-    const unsubscribeConnection = client.onConnectionStateChange((connectionState) => {
-      dispatch({ type: 'UPDATE_CONNECTION', payload: connectionState });
-    });
-
-    // イベントハンドラーの設定
-    const unsubscribeEvents = client.onMultiple({
-      welcome: (message) => {
-        console.log('Connected to server:', message.message);
-      },
-
-      room_created: (message) => {
-        dispatch({
-          type: 'SET_CURRENT_ROOM',
-          payload: {
-            roomId: message.roomId,
-            roomName: message.roomName,
-            memberCount: message.currentMembers,
-            maxMembers: message.maxMembers,
-            isJoined: true,
-          },
-        });
-      },
-
-      room_joined: (message) => {
-        dispatch({
-          type: 'UPDATE_ROOM_INFO',
-          payload: { memberCount: message.memberCount, isJoined: true },
-        });
-      },
-
-      room_left: (message) => {
-        dispatch({ type: 'SET_CURRENT_ROOM', payload: null });
-      },
-
-      room_broadcast: (message) => {
-        dispatch({ type: 'ADD_ROOM_MESSAGE', payload: message });
-      },
-
-      user_joined_room: (message) => {
-        if (state.currentRoom?.roomId === message.roomId) {
-          dispatch({
-            type: 'UPDATE_ROOM_INFO',
-            payload: { memberCount: message.memberCount },
-          });
-        }
-      },
-
-      user_left_room: (message) => {
-        if (state.currentRoom?.roomId === message.roomId) {
-          dispatch({
-            type: 'UPDATE_ROOM_INFO',
-            payload: { memberCount: message.memberCount },
-          });
-        }
-      },
-
-      broadcast: (message) => {
-        dispatch({ type: 'ADD_BROADCAST_MESSAGE', payload: message });
-      },
-
-      error: (message) => {
-        console.error('WebSocket error:', message.message);
-        dispatch({
-          type: 'UPDATE_CONNECTION',
-          payload: { error: message.message },
-        });
-      },
-    });
-
-    // 自動接続
-    if (autoConnect) {
-      client.connect().catch((error) => {
-        console.error('Auto-connect failed:', error);
-      });
+  // === Connection Actions ===
+  const connect = useCallback(async (): Promise<void> => {
+    if (state.connection.status === 'connected' || state.connection.status === 'connecting') {
+      return;
     }
 
+    dispatch({
+      type: 'UPDATE_CONNECTION',
+      payload: {
+        status: 'connecting',
+        error: null,
+      },
+    });
+
+    try {
+      if (clientRef.current) {
+        clientRef.current.close();
+      }
+
+      clientRef.current = new WebSocketClient(url);
+
+      // Event handlers
+      const handlers: EventHandlers = {
+        welcome: (message) => {
+          if (!mountedRef.current) return;
+          dispatch({
+            type: 'UPDATE_CONNECTION',
+            payload: {
+              status: 'connected',
+              clientId: message.clientId,
+              error: null,
+            },
+          });
+        },
+
+        pong: (message) => {
+          if (!mountedRef.current) return;
+          const latency = Date.now() - message.timestamp;
+          dispatch({
+            type: 'UPDATE_CONNECTION',
+            payload: {
+              lastPing: message.timestamp,
+              latency,
+            },
+          });
+        },
+
+        error: (message) => {
+          if (!mountedRef.current) return;
+          dispatch({
+            type: 'UPDATE_CONNECTION',
+            payload: {
+              status: 'error',
+              error: message.message,
+            },
+          });
+        },
+      };
+
+      // Connect
+      await clientRef.current.connect(handlers);
+
+      // Connection opened successfully
+      if (mountedRef.current && state.connection.status !== 'connected') {
+        // Wait for welcome message, don't change state here
+      }
+
+    } catch (error) {
+      if (!mountedRef.current) return;
+      
+      const errorMessage = error instanceof Error ? error.message : 'Unknown connection error';
+      
+      dispatch({
+        type: 'UPDATE_CONNECTION',
+        payload: {
+          status: 'error',
+          error: errorMessage,
+        },
+      });
+
+      throw error;
+    }
+  }, [state.connection.status, url]);
+
+  const disconnect = useCallback((): void => {
+    if (clientRef.current) {
+      clientRef.current.close();
+      clientRef.current = null;
+    }
+
+    dispatch({
+      type: 'UPDATE_CONNECTION',
+      payload: {
+        status: 'disconnected',
+        clientId: null,
+        error: null,
+      },
+    });
+  }, []);
+
+  const ping = useCallback((): boolean => {
+    if (!clientRef.current || state.connection.status !== 'connected') {
+      return false;
+    }
+
+    try {
+      clientRef.current.ping();
+      return true;
+    } catch (error) {
+      console.error('Ping failed:', error);
+      return false;
+    }
+  }, [state.connection.status]);
+
+  // === Derived State ===
+  const isConnected = state.connection.status === 'connected';
+  const isConnecting = state.connection.status === 'connecting';
+  const hasError = state.connection.status === 'error';
+  const connectionState = state.connection.status;
+
+  // === Cleanup Effect ===
+  useEffect(() => {
+    mountedRef.current = true;
+
     return () => {
-      unsubscribeConnection();
-      unsubscribeEvents();
-      client.disconnect();
+      mountedRef.current = false;
+      if (clientRef.current) {
+        clientRef.current.close();
+        clientRef.current = null;
+      }
     };
-  }, [url, autoConnect]);
-
-  // Connection methods
-  const connect = useCallback(async () => {
-    if (!clientRef.current) return;
-    await clientRef.current.connect();
   }, []);
 
-  const disconnect = useCallback(() => {
-    if (!clientRef.current) return;
-    clientRef.current.disconnect();
-    dispatch({ type: 'RESET_STATE' });
-  }, []);
-
-  // Room methods
-  const createRoom = useCallback((roomId: string, roomName?: string, maxMembers?: number) => {
-    if (!clientRef.current) return false;
-    return clientRef.current.createRoom(roomId, roomName, maxMembers);
-  }, []);
-
-  const joinRoom = useCallback((roomId: string) => {
-    if (!clientRef.current) return false;
-    return clientRef.current.joinRoom(roomId);
-  }, []);
-
-  const leaveRoom = useCallback(() => {
-    if (!clientRef.current) return false;
-    return clientRef.current.leaveRoom();
-  }, []);
-
-  const sendRoomMessage = useCallback((message: string) => {
-    if (!clientRef.current) return false;
-    return clientRef.current.sendRoomMessage(message);
-  }, []);
-
-  // Other methods
-  const broadcast = useCallback((message: string, data?: any) => {
-    if (!clientRef.current) return false;
-    return clientRef.current.broadcast(message, data);
-  }, []);
-
-  const ping = useCallback(() => {
-    if (!clientRef.current) return false;
-    return clientRef.current.ping();
-  }, []);
-
-  const onMessage = useCallback((handlers: Partial<EventHandlers>) => {
-    if (!clientRef.current) return () => {};
-    return clientRef.current.onMultiple(handlers);
-  }, []);
-
-  const value: WebSocketContextValue = {
-    state,
-    client: clientRef.current,
+  // === Context Value ===
+  const contextValue: WebSocketContextValue = {
+    connection: state.connection,
     connect,
     disconnect,
-    createRoom,
-    joinRoom,
-    leaveRoom,
-    sendRoomMessage,
-    broadcast,
     ping,
-    onMessage,
+    isConnected,
+    isConnecting,
+    hasError,
+    connectionState,
   };
 
   return (
-    <WebSocketContext.Provider value={value}>
+    <WebSocketContext.Provider value={contextValue}>
       {children}
     </WebSocketContext.Provider>
   );
 }
 
-// === Custom Hooks ===
-
-export function useWebSocket(): WebSocketContextValue {
+// === Hook ===
+export function useWebSocketConnection(): WebSocketContextValue {
   const context = useContext(WebSocketContext);
-  if (!context) {
-    throw new Error('useWebSocket must be used within WebSocketProvider');
-  }
-  return context;
-}
-
-export function useWebSocketConnection() {
-  const { state, connect, disconnect, ping } = useWebSocket();
-  return {
-    connection: state.connection,
-    connect,
-    disconnect,
-    ping,
-    isConnected: state.connection.status === 'connected',
-    isConnecting: state.connection.status === 'connecting',
-    hasError: state.connection.status === 'error',
-  };
-}
-
-export function useWebSocketRoom() {
-  const { state, createRoom, joinRoom, leaveRoom, sendRoomMessage } = useWebSocket();
-  return {
-    currentRoom: state.currentRoom,
-    messages: state.messages,
-    createRoom,
-    joinRoom,
-    leaveRoom,
-    sendRoomMessage,
-    isInRoom: !!state.currentRoom?.isJoined,
-  };
-}
-
-export function useWebSocketBroadcast() {
-  const { state, broadcast } = useWebSocket();
-  return {
-    broadcastMessages: state.broadcastMessages,
-    broadcast,
-  };
-}
-
-export function useWebSocketMessages() {
-  const { onMessage } = useWebSocket();
   
-  return useCallback((handlers: Partial<EventHandlers>) => {
-    return onMessage(handlers);
-  }, [onMessage]);
+  if (!context) {
+    throw new Error('useWebSocketConnection must be used within a WebSocketProvider');
+  }
+
+  return context;
 }

@@ -76,20 +76,20 @@ class PokeServer {
       console.log(`📨 Message from ${clientId}:`, message);
 
       switch (message.type) {
-        case 'poke':
-          this.handlePoke(ws, clientId, message);
-          break;
-        case 'ping':
-          this.sendMessage(ws, { type: 'pong', timestamp: Date.now() });
-          break;
-        case 'broadcast':
-          this.broadcast(message.payload, clientId);
-          break;
-        default:
-          this.sendMessage(ws, {
-            type: 'error',
-            message: `Unknown message type: ${message.type}`
-          });
+      case 'poke':
+        this.handlePoke(ws, clientId, message);
+        break;
+      case 'ping':
+        this.sendMessage(ws, { type: 'pong', timestamp: Date.now() });
+        break;
+      case 'broadcast':
+        this.broadcast(message.payload, clientId);
+        break;
+      default:
+        this.sendMessage(ws, {
+          type: 'error',
+          message: `Unknown message type: ${message.type}`
+        });
       }
     } catch (error) {
       console.error(`❌ Failed to parse message from ${clientId}:`, error);
