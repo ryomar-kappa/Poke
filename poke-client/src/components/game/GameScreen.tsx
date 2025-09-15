@@ -1,7 +1,7 @@
 import React from 'react';
 import BattleField from './BattleField';
 import HandArea from './HandArea';
-import { useGameStore, selectIsMyTurn, selectAmIPlayer1 } from '../../stores/gameStore';
+import { useGameStore, selectIsMyTurn, selectAmIPlayer1, selectMyHands, selectOpponentHandCount, selectCurrentGameState } from '../../stores/gameStore';
 import styles from './GameScreen.module.css';
 
 interface GameScreenProps {
@@ -15,9 +15,9 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
   // gameStoreから状態を取得
   const isMyTurn = useGameStore(selectIsMyTurn);
   const amIPlayer1 = useGameStore(selectAmIPlayer1);
-  const myHands = useGameStore(state => state.getMyHands());
-  const opponentHandCount = useGameStore(state => state.getOpponentHandCount());
-  const gameState = useGameStore(state => state.currentGameState);
+  const myHands = useGameStore(selectMyHands);
+  const opponentHandCount = useGameStore(selectOpponentHandCount);
+  const gameState = useGameStore(selectCurrentGameState);
 
   return (
     <div className={styles.gameScreen}>

@@ -17,6 +17,15 @@ interface GameStoreState {
   // ゲーム進行状態
   isGameActive: boolean;
   
+  // キャッシュ（参照の安定性のため）
+  _cache: {
+    myHands: Card[] | null;
+    opponentHandCount: number | null;
+    myPlayerState: PlayerState | null;
+    opponentPlayerState: PlayerState | null;
+    lastGameStateRef: GameState | null;
+  };
+  
   // アクション
   setGameState: (gameState: GameState) => void;
   setPlayerIds: (myPlayerId: string, player1Id: string, player2Id: string) => void;
@@ -43,6 +52,15 @@ export const useGameStore = create<GameStoreState>()(
       player1Id: null,
       player2Id: null,
       isGameActive: false,
+      
+      // === Cache ===
+      _cache: {
+        myHands: null,
+        opponentHandCount: null,
+        myPlayerState: null,
+        opponentPlayerState: null,
+        lastGameStateRef: null,
+      },
 
       // === Actions ===
       setGameState: (gameState: GameState) => {
@@ -50,6 +68,14 @@ export const useGameStore = create<GameStoreState>()(
           {
             currentGameState: gameState,
             isGameActive: gameState.isGameActive,
+            // キャッシュを無効化
+            _cache: {
+              myHands: null,
+              opponentHandCount: null,
+              myPlayerState: null,
+              opponentPlayerState: null,
+              lastGameStateRef: null,
+            }
           },
           false,
           'setGameState'
@@ -96,9 +122,23 @@ export const useGameStore = create<GameStoreState>()(
       // === Getters ===
       getMyPlayerState: () => {
         const { currentGameState, myPlayerId, player1Id } = get();
-        if (!currentGameState || !myPlayerId || !player1Id) return null;
         
-        return GameStateUtils.getMyPlayerState(currentGameState, myPlayerId, player1Id);
+        console.log('getMyPlayerState called:', {
+          hasCurrentGameState: !!currentGameState,
+          myPlayerId,
+          player1Id,
+          gameState: currentGameState
+        });
+        
+        if (!currentGameState || !myPlayerId || !player1Id) {
+          console.log('Missing required data for getMyPlayerState');
+          return null;
+        }
+        
+        const result = GameStateUtils.getMyPlayerState(currentGameState, myPlayerId, player1Id);
+        console.log('GameStateUtils.getMyPlayerState result:', result);
+        
+        return result;
       },
 
       getOpponentPlayerState: () => {
@@ -109,13 +149,66 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       getMyHands: () => {
-        const myState = get().getMyPlayerState();
-        return myState?.hands || [];
+        const state = get();
+        
+        console.log('getMyHands called:', {
+          currentGameState: state.currentGameState,
+          myPlayerId: state.myPlayerId,
+          player1Id: state.player1Id,
+          cacheValid: state._cache.lastGameStateRef === state.currentGameState,
+          cachedHands: state._cache.myHands
+        });
+        
+        // キャッシュが有効かチェック
+        if (state._cache.lastGameStateRef === state.currentGameState && 
+            state._cache.myHands !== null) {
+          console.log('Using cached hands:', state._cache.myHands);
+          return state._cache.myHands;
+        }
+        
+        // 再計算してキャッシュに保存
+        const myState = state.getMyPlayerState();
+        const hands = myState?.hands || [];
+        
+        console.log('Recalculated hands:', {
+          myState,
+          hands,
+          handsLength: hands.length
+        });
+        
+        set({
+          _cache: {
+            ...state._cache,
+            myHands: hands,
+            lastGameStateRef: state.currentGameState,
+          }
+        });
+        
+        return hands;
       },
 
       getOpponentHandCount: () => {
-        const opponentState = get().getOpponentPlayerState();
-        return opponentState?.hands.length || 0;
+        const state = get();
+        
+        // キャッシュが有効かチェック
+        if (state._cache.lastGameStateRef === state.currentGameState && 
+            state._cache.opponentHandCount !== null) {
+          return state._cache.opponentHandCount;
+        }
+        
+        // 再計算してキャッシュに保存
+        const opponentState = state.getOpponentPlayerState();
+        const count = opponentState?.hands.length || 0;
+        
+        set({
+          _cache: {
+            ...state._cache,
+            opponentHandCount: count,
+            lastGameStateRef: state.currentGameState,
+          }
+        });
+        
+        return count;
       },
 
       isMyTurn: () => {
@@ -144,5 +237,6 @@ export const selectIsGameActive = (state: GameStoreState) => state.isGameActive;
 export const selectMyPlayerState = (state: GameStoreState) => state.getMyPlayerState();
 export const selectOpponentPlayerState = (state: GameStoreState) => state.getOpponentPlayerState();
 export const selectMyHands = (state: GameStoreState) => state.getMyHands();
+export const selectOpponentHandCount = (state: GameStoreState) => state.getOpponentHandCount();
 export const selectIsMyTurn = (state: GameStoreState) => state.isMyTurn();
 export const selectAmIPlayer1 = (state: GameStoreState) => state.amIPlayer1();

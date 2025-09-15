@@ -6,7 +6,6 @@ import type {
   WebSocketConnectionState,
   EventHandlers,
   WebSocketContextValue,
-  Player,
 } from "../types/websocket";
 import { useRoomStore } from "../stores/roomStore";
 import { usePlayerStore } from "../stores/playerStore";
@@ -152,7 +151,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           // サーバーデータをクライアント形式に変換
           const convertedRooms = message.rooms.map(room => ({
             ...room,
-            players: room.players.map((player: any) => ({
+            players: room.players.map((player: { id?: string; playerId?: string; name?: string; playerName?: string }) => ({
               playerId: player.id || player.playerId,
               playerName: player.name || player.playerName
             }))
