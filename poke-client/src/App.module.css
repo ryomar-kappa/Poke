@@ -1,0 +1,140 @@
+.app {
+  min-height: 100vh;
+  background-color: var(--color-background-secondary);
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  background-color: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--spacing-md) var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.headerContent {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.greeting {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.connectionStatusHeader {
+  max-width: 1200px;
+  margin: var(--spacing-md) auto 0;
+}
+
+.main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--spacing-lg);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+.nameSection {
+  background-color: var(--color-background);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  justify-content: center;
+}
+
+.roomSection {
+  background-color: var(--color-background);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  flex: 1;
+}
+
+.roomControls {
+  display: flex;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-lg);
+  flex-wrap: wrap;
+}
+
+.toggleRoomsButton,
+.roomTypeToggle {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+}
+
+.toggleRoomsButton {
+  background-color: var(--color-primary);
+  color: white;
+}
+
+.toggleRoomsButton:hover {
+  background-color: var(--color-primary-hover);
+}
+
+.roomTypeToggle {
+  background-color: var(--color-gray-100);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.roomTypeToggle:hover {
+  background-color: var(--color-gray-200);
+}
+
+.roomListWrapper {
+  margin-top: var(--spacing-lg);
+}
+
+.websocketWarning {
+  background-color: #fef3c7;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+  color: #92400e;
+  text-align: center;
+  font-size: var(--font-size-sm);
+}
+
+/* レスポンシブデザイン */
+@media (max-width: 768px) {
+  .headerContent {
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    text-align: center;
+  }
+
+  .main {
+    padding: var(--spacing-md);
+  }
+
+  .roomControls {
+    flex-direction: column;
+  }
+
+  .toggleRoomsButton,
+  .roomTypeToggle {
+    width: 100%;
+  }
+}
