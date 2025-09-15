@@ -9,7 +9,9 @@ class RoomManager {
     constructor() {
         this.rooms = new Map();
         this.playerRooms = new Map();
+        this.games = new Map();
         this.roomIdCounter = 1;
+        this.gameIdCounter = 1;
     }
     /**
      * ルーム作成（サーバー側でID採番）
@@ -55,6 +57,8 @@ class RoomManager {
         // 空のルームを削除
         if (room.members.size === 0) {
             this.rooms.delete(roomId);
+            // ゲームもクリーンアップ
+            this.cleanupGame(roomId);
         }
         return true;
     }
@@ -132,14 +136,24 @@ class RoomManager {
         if (!room || room.members.size < 2) {
             return false; // ルームが存在しないか、参加者が2人未満
         }
+        // 既にゲームが存在する場合は開始しない
+        if (this.games.has(roomId)) {
+            return false;
+        }
         // プレイヤー順序をランダムに決定
         const playerOrder = Array.from(room.members).sort(() => Math.random() - 0.5);
-        // ゲーム状態を初期化
-        room.gameState = {
-            isGameActive: true,
-            currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
-            playerOrder: playerOrder
+        // ゲームを作成
+        const gameId = `game_${this.gameIdCounter++}`;
+        const game = {
+            id: gameId,
+            roomId: roomId,
+            gameState: {
+                isGameActive: true,
+                currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
+                playerOrder: playerOrder
+            }
         };
+        this.games.set(roomId, game);
         return true;
     }
     /**
@@ -148,8 +162,8 @@ class RoomManager {
      * @returns ゲーム状態（存在しない場合undefined）
      */
     getGameState(roomId) {
-        const room = this.rooms.get(roomId);
-        return room?.gameState;
+        const game = this.games.get(roomId);
+        return game?.gameState;
     }
     /**
      * ターン終了（次のプレイヤーにターンを回す）
@@ -157,14 +171,14 @@ class RoomManager {
      * @returns ターン変更成功時true
      */
     nextTurn(roomId) {
-        const room = this.rooms.get(roomId);
-        if (!room || !room.gameState || !room.gameState.isGameActive) {
+        const game = this.games.get(roomId);
+        if (!game || !game.gameState.isGameActive) {
             return false;
         }
-        const { playerOrder, currentTurnPlayerId } = room.gameState;
+        const { playerOrder, currentTurnPlayerId } = game.gameState;
         const currentIndex = playerOrder.indexOf(currentTurnPlayerId);
         const nextIndex = (currentIndex + 1) % playerOrder.length;
-        room.gameState.currentTurnPlayerId = playerOrder[nextIndex];
+        game.gameState.currentTurnPlayerId = playerOrder[nextIndex];
         return true;
     }
     /**
@@ -173,12 +187,29 @@ class RoomManager {
      * @returns ゲーム終了成功時true
      */
     endGame(roomId) {
-        const room = this.rooms.get(roomId);
-        if (!room || !room.gameState) {
+        const game = this.games.get(roomId);
+        if (!game) {
             return false;
         }
-        room.gameState.isGameActive = false;
+        game.gameState.isGameActive = false;
+        // ゲームを削除
+        this.games.delete(roomId);
         return true;
+    }
+    /**
+     * ゲーム情報を取得
+     * @param roomId ルームID
+     * @returns ゲーム情報（存在しない場合undefined）
+     */
+    getGame(roomId) {
+        return this.games.get(roomId);
+    }
+    /**
+     * ルーム削除時のゲームクリーンアップ
+     * @param roomId ルームID
+     */
+    cleanupGame(roomId) {
+        this.games.delete(roomId);
     }
 }
 exports.RoomManager = RoomManager;

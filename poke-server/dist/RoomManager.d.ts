@@ -1,4 +1,4 @@
-import { RoomId, PlayerId, Room, GameState } from './types';
+import { RoomId, PlayerId, Room, GameState, Game } from './types';
 /**
  * ルーム管理クラス
  * ルームの作成・削除・参加・退出を管理する
@@ -6,7 +6,9 @@ import { RoomId, PlayerId, Room, GameState } from './types';
 export declare class RoomManager {
     private rooms;
     private playerRooms;
+    private games;
     private roomIdCounter;
+    private gameIdCounter;
     /**
      * ルーム作成（サーバー側でID採番）
      * @returns 作成されたRoom
@@ -95,5 +97,16 @@ export declare class RoomManager {
      * @returns ゲーム終了成功時true
      */
     endGame(roomId: RoomId): boolean;
+    /**
+     * ゲーム情報を取得
+     * @param roomId ルームID
+     * @returns ゲーム情報（存在しない場合undefined）
+     */
+    getGame(roomId: RoomId): Game | undefined;
+    /**
+     * ルーム削除時のゲームクリーンアップ
+     * @param roomId ルームID
+     */
+    private cleanupGame;
 }
 //# sourceMappingURL=RoomManager.d.ts.map

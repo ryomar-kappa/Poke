@@ -59,6 +59,8 @@ export class RoomManager {
     // 空のルームを削除
     if (room.members.size === 0) {
       this.rooms.delete(roomId);
+      // ゲームもクリーンアップ
+      this.cleanupGame(roomId);
     }
 
     return true;
@@ -146,16 +148,27 @@ export class RoomManager {
       return false; // ルームが存在しないか、参加者が2人未満
     }
 
+    // 既にゲームが存在する場合は開始しない
+    if (this.games.has(roomId)) {
+      return false;
+    }
+
     // プレイヤー順序をランダムに決定
     const playerOrder = Array.from(room.members).sort(() => Math.random() - 0.5);
     
-    // ゲーム状態を初期化
-    room.gameState = {
-      isGameActive: true,
-      currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
-      playerOrder: playerOrder
+    // ゲームを作成
+    const gameId = `game_${this.gameIdCounter++}`;
+    const game: Game = {
+      id: gameId,
+      roomId: roomId,
+      gameState: {
+        isGameActive: true,
+        currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
+        playerOrder: playerOrder
+      }
     };
 
+    this.games.set(roomId, game);
     return true;
   }
 
@@ -165,8 +178,8 @@ export class RoomManager {
    * @returns ゲーム状態（存在しない場合undefined）
    */
   getGameState(roomId: RoomId): GameState | undefined {
-    const room = this.rooms.get(roomId);
-    return room?.gameState;
+    const game = this.games.get(roomId);
+    return game?.gameState;
   }
 
   /**
@@ -175,16 +188,16 @@ export class RoomManager {
    * @returns ターン変更成功時true
    */
   nextTurn(roomId: RoomId): boolean {
-    const room = this.rooms.get(roomId);
-    if (!room || !room.gameState || !room.gameState.isGameActive) {
+    const game = this.games.get(roomId);
+    if (!game || !game.gameState.isGameActive) {
       return false;
     }
 
-    const { playerOrder, currentTurnPlayerId } = room.gameState;
+    const { playerOrder, currentTurnPlayerId } = game.gameState;
     const currentIndex = playerOrder.indexOf(currentTurnPlayerId);
     const nextIndex = (currentIndex + 1) % playerOrder.length;
     
-    room.gameState.currentTurnPlayerId = playerOrder[nextIndex];
+    game.gameState.currentTurnPlayerId = playerOrder[nextIndex];
     return true;
   }
 
@@ -194,12 +207,31 @@ export class RoomManager {
    * @returns ゲーム終了成功時true
    */
   endGame(roomId: RoomId): boolean {
-    const room = this.rooms.get(roomId);
-    if (!room || !room.gameState) {
+    const game = this.games.get(roomId);
+    if (!game) {
       return false;
     }
 
-    room.gameState.isGameActive = false;
+    game.gameState.isGameActive = false;
+    // ゲームを削除
+    this.games.delete(roomId);
     return true;
+  }
+
+  /**
+   * ゲーム情報を取得
+   * @param roomId ルームID
+   * @returns ゲーム情報（存在しない場合undefined）
+   */
+  getGame(roomId: RoomId): Game | undefined {
+    return this.games.get(roomId);
+  }
+
+  /**
+   * ルーム削除時のゲームクリーンアップ
+   * @param roomId ルームID
+   */
+  private cleanupGame(roomId: RoomId): void {
+    this.games.delete(roomId);
   }
 }

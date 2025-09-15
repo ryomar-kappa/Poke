@@ -4,12 +4,16 @@ export type PlayerId = string;
 export interface Room {
     id: RoomId;
     members: Set<PlayerId>;
-    gameState?: GameState;
 }
 export interface GameState {
     isGameActive: boolean;
     currentTurnPlayerId: PlayerId;
     playerOrder: PlayerId[];
+}
+export interface Game {
+    id: string;
+    roomId: RoomId;
+    gameState: GameState;
 }
 export interface Player {
     id: PlayerId;
