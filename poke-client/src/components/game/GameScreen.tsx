@@ -1,8 +1,15 @@
-import React from 'react';
-import BattleField from './BattleField';
-import HandArea from './HandArea';
-import { useGameStore, selectIsMyTurn, selectAmIPlayer1, selectMyHands, selectOpponentHandCount, selectCurrentGameState } from '../../stores/gameStore';
-import styles from './GameScreen.module.css';
+import React, { useMemo } from 'react';
+import BattleField from "./BattleField";
+import HandArea from "./HandArea";
+import {
+  useGameStore,
+  selectIsMyTurn,
+  selectAmIPlayer1,
+  selectMyPlayerState,
+  selectOpponentPlayerState,
+  selectCurrentGameState,
+} from "../../stores/gameStore";
+import styles from "./GameScreen.module.css";
 
 interface GameScreenProps {
   playerName?: string;
@@ -11,13 +18,22 @@ interface GameScreenProps {
   onLeaveGame?: () => void;
 }
 
-const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, onLeaveGame }) => {
-  // gameStoreから状態を取得
+const GameScreen: React.FC<GameScreenProps> = ({
+  playerName,
+  roomId,
+  playerId,
+  onLeaveGame,
+}) => {
+  // gameStoreから生データのみを取得
   const isMyTurn = useGameStore(selectIsMyTurn);
   const amIPlayer1 = useGameStore(selectAmIPlayer1);
-  const myHands = useGameStore(selectMyHands);
-  const opponentHandCount = useGameStore(selectOpponentHandCount);
+  const myPlayerState = useGameStore(selectMyPlayerState);
+  const opponentPlayerState = useGameStore(selectOpponentPlayerState);
   const gameState = useGameStore(selectCurrentGameState);
+
+  // useMemoで派生データを計算 - 参照の安定性を保つ
+  const myHands = useMemo(() => myPlayerState.hands, [myPlayerState.hands]);
+  const opponentHandCount = useMemo(() => opponentPlayerState.hands.length, [opponentPlayerState.hands]);
 
   return (
     <div className={styles.gameScreen}>
@@ -25,11 +41,13 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
         <div className={styles.headerLeft}>
           <h1 className={styles.title}>ポケゲーム</h1>
           <div className={styles.playerInfo}>
-            <span>プレイヤー: {playerName || 'ゲスト'}</span>
-            <span>ルーム: {roomId || 'N/A'}</span>
-            {playerId && <span className={styles.playerIdInfo}>ID: {playerId}</span>}
+            <span>プレイヤー: {playerName || "ゲスト"}</span>
+            <span>ルーム: {roomId || "N/A"}</span>
+            {playerId && (
+              <span className={styles.playerIdInfo}>ID: {playerId}</span>
+            )}
             <span className={styles.positionInfo}>
-              {amIPlayer1 ? 'プレイヤー1' : 'プレイヤー2'}
+              {amIPlayer1 ? "プレイヤー1" : "プレイヤー2"}
             </span>
           </div>
         </div>
@@ -49,7 +67,7 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
           <div className={styles.centerArea}>
             <div className={styles.gameInfo}>
               <div className={styles.turnInfo}>
-                {isMyTurn ? 'あなたのターン' : '相手のターン'}
+                {isMyTurn ? "あなたのターン" : "相手のターン"}
               </div>
               {gameState && (
                 <div className={styles.gameStateInfo}>
@@ -60,18 +78,26 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
           </div>
 
           {/* 自陣 */}
-          <BattleField type="player" playerName={playerName} handCount={myHands.length} />
+          <BattleField
+            type="player"
+            playerName={playerName}
+            handCount={myHands.length}
+          />
         </div>
 
         <div className={styles.gameControls}>
-          <button 
-            className={`${styles.actionButton} ${!isMyTurn ? styles.disabled : ''}`}
+          <button
+            className={`${styles.actionButton} ${
+              !isMyTurn ? styles.disabled : ""
+            }`}
             disabled={!isMyTurn}
           >
             アクション
           </button>
-          <button 
-            className={`${styles.actionButton} ${!isMyTurn ? styles.disabled : ''}`}
+          <button
+            className={`${styles.actionButton} ${
+              !isMyTurn ? styles.disabled : ""
+            }`}
             disabled={!isMyTurn}
           >
             パス
@@ -84,7 +110,7 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
 
       <footer className={styles.footer}>
         <div className={styles.gameStatus}>
-          ゲーム状態: {gameState?.isGameActive ? 'ゲーム中' : '待機中'}
+          ゲーム状態: {gameState?.isGameActive ? "ゲーム中" : "待機中"}
           {gameState && (
             <>
               <span className={styles.separator}>|</span>

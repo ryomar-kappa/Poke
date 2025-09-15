@@ -1,5 +1,6 @@
 import styles from './WaitingRoom.module.css';
 import { useRoomStore } from '../../../stores/roomStore';
+import { useWebSocketConnection } from '../../../hooks/useWebSocketConnection';
 
 interface WaitingRoomProps {
   userName: string;
@@ -13,16 +14,19 @@ export default function WaitingRoom({ userName }: WaitingRoomProps) {
     handleLeaveRoom,
     getCurrentRoomInfo
   } = useRoomStore();
+  
+  const { startGame } = useWebSocketConnection();
 
   const currentRoomInfo = getCurrentRoomInfo();
   
-  // デバッグ用ログ
-  console.log("WaitingRoom - currentRoom:", currentRoom);
-  console.log("WaitingRoom - currentRoomInfo:", currentRoomInfo);
-  console.log("WaitingRoom - all rooms:", useRoomStore.getState().rooms);
+
 
   const onStartGame = () => {
-    handleStartGame();
+    if (currentRoom) {
+      handleStartGame(() => {
+        startGame(currentRoom);
+      });
+    }
   };
 
   const onLeaveRoom = () => {

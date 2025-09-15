@@ -34,7 +34,6 @@ export default function NameInput({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('入力された名前:', name);
   };
 
   return (

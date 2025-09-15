@@ -1,5 +1,7 @@
 // WebSocket イベント型定義（基本のみ）
 
+import type { GameState } from "./game";
+
 // === Player型定義 ===
 export interface Player {
   playerId: string;
@@ -15,76 +17,74 @@ export interface Room {
 
 // === 送信イベント ===
 export interface PingMessage {
-  type: 'ping';
+  type: "ping";
 }
 
 export interface CreateRoomMessage {
-  type: 'create_room';
+  type: "create_room";
   playerName?: string;
 }
 
 export interface JoinRoomMessage {
-  type: 'join_room';
+  type: "join_room";
   roomId: string;
   playerName?: string;
 }
 
-export type ClientMessage = PingMessage | CreateRoomMessage | JoinRoomMessage;
+export interface StartGameMessage {
+  type: "start_game";
+  roomId: string;
+}
+
+export type ClientMessage =
+  | PingMessage
+  | CreateRoomMessage
+  | JoinRoomMessage
+  | StartGameMessage;
 
 // === 受信イベント ===
 export interface WelcomeMessage {
-  type: 'welcome';
+  type: "welcome";
   clientId: string;
   message: string;
 }
 
 export interface PongMessage {
-  type: 'pong';
+  type: "pong";
   timestamp: number;
 }
 
 export interface RoomCreatedMessage {
-  type: 'room_created';
+  type: "room_created";
   roomId: string;
 }
 
 export interface RoomJoinedMessage {
-  type: 'room_joined';
+  type: "room_joined";
   roomId: string;
   players: Player[]; // ルーム内の全プレイヤー
 }
 
 export interface RoomsUpdateMessage {
-  type: 'rooms_update';
+  type: "rooms_update";
   rooms: Room[];
 }
 
 export interface GameStartedMessage {
-  type: 'game_started';
+  type: "game_started";
   roomId: string;
-  players: Array<{ id: string; name: string }>; // プレイヤー情報配列
-  gameState: {
-    isGameActive: boolean;
-    currentTurnPlayerId: string;
-    player1State: {
-      hands: Array<{ name: string; imagePath: string }>;
-      deck: Array<{ name: string; imagePath: string }>;
-    };
-    player2State: {
-      hands: Array<{ name: string; imagePath: string }>;
-      deck: Array<{ name: string; imagePath: string }>;
-    };
-  };
+  players: Player[];
+  gameState: GameState;
 }
 
 export interface ErrorMessage {
-  type: 'error';
+  type: "error";
   message: string;
   code?: string;
   timestamp: number;
 }
 
-export type ServerMessage = 
+export type ServerMessage =
   | WelcomeMessage
   | PongMessage
   | RoomCreatedMessage
@@ -95,7 +95,7 @@ export type ServerMessage =
 
 // === 状態管理型 ===
 export interface WebSocketConnectionState {
-  status: 'disconnected' | 'connecting' | 'connected' | 'error';
+  status: "disconnected" | "connecting" | "connected" | "error";
   clientId: string | null;
   error: string | null;
   lastPing: number | null;
@@ -127,9 +127,10 @@ export interface WebSocketContextValue {
   ping: () => boolean;
   createRoom: (playerName?: string) => void;
   joinRoom: (roomId: string, playerName?: string) => void;
+  startGame: (roomId: string) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;
   hasError: boolean;
-  connectionState: 'disconnected' | 'connecting' | 'connected' | 'error';
+  connectionState: "disconnected" | "connecting" | "connected" | "error";
 }

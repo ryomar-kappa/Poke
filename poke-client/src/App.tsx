@@ -35,18 +35,16 @@ function AppContent() {
       await connect();
       setIsStarted(true);
     } catch (error) {
-      console.error("Connection failed:", error);
+      // Connection failed
     }
   };
 
   const handleNameChange = (name: string) => {
     setPlayerName(name, playerId || undefined);
-    console.log("名前が変更されました:", name);
   };
 
   const handleCreateRoom = () => {
     const playerName = getPlayerName();
-    console.log("ルーム作成開始:", playerName);
     if (playerName) {
       storeHandleCreateRoom(() => {
         createRoom(playerName);
@@ -55,7 +53,6 @@ function AppContent() {
   };
 
   const handleLeaveGame = () => {
-    console.log("ゲーム終了:", currentRoom, getPlayerName());
     storeHandleLeaveGame();
   };
 

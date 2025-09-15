@@ -46,7 +46,7 @@ export default function ConnectionStatus({
     try {
       await connect();
     } catch (error) {
-      console.error('Connection failed:', error);
+      // Connection failed
     }
   };
 

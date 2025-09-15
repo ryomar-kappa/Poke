@@ -26,11 +26,8 @@ const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName }) => {
             <div 
               key={`${card.name}-${index}`}
               className={styles.card}
-              onClick={() => console.log('Card clicked:', card.name)}
+              onClick={() => {}}
             >
-              <div className={styles.cardHeader}>
-                <span className={styles.cardName}>{card.name}</span>
-              </div>
               <div className={styles.cardImage}>
                 {card.imagePath ? (
                   <img 
@@ -39,8 +36,8 @@ const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName }) => {
                     className={styles.cardImg}
                   />
                 ) : (
-                  <div className={styles.placeholderImage}>
-                    {card.name}
+                  <div className={styles.cardPlaceholder}>
+                    No Image
                   </div>
                 )}
               </div>

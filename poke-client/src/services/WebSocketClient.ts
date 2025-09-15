@@ -25,7 +25,6 @@ export class WebSocketClient {
         this.ws = new WebSocket(this.url);
 
         this.ws.onopen = () => {
-          console.log('WebSocket connected');
           resolve();
         };
 
@@ -34,17 +33,15 @@ export class WebSocketClient {
             const message: ServerMessage = JSON.parse(event.data);
             this.handleMessage(message);
           } catch (error) {
-            console.error('Failed to parse WebSocket message:', error);
+            // Failed to parse WebSocket message
           }
         };
 
         this.ws.onerror = (error) => {
-          console.error('WebSocket error:', error);
           reject(new Error('WebSocket connection failed'));
         };
 
         this.ws.onclose = () => {
-          console.log('WebSocket disconnected');
           this.cleanup();
         };
 
@@ -78,7 +75,7 @@ export class WebSocketClient {
         this.handlers.error?.(message);
         break;
       default:
-        console.warn('Unknown message type:', message);
+        // Unknown message type
     }
   }
 
@@ -128,6 +125,19 @@ export class WebSocketClient {
       type: 'join_room',
       roomId: roomId,
       playerName: playerName
+    };
+
+    this.ws.send(JSON.stringify(message));
+  }
+
+  startGame(roomId: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    const message: ClientMessage = {
+      type: 'start_game',
+      roomId: roomId
     };
 
     this.ws.send(JSON.stringify(message));

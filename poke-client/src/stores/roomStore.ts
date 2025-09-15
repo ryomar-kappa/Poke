@@ -19,7 +19,7 @@ interface RoomState {
   // ハンドラー（既存ロジックをそのまま移行）
   handleCreateRoom: (createRoomFn: () => void) => void;
   handleLeaveRoom: () => void;
-  handleStartGame: () => void;
+  handleStartGame: (startGameFn: () => void) => void;
   handleLeaveGame: () => void;
   
   // WebSocketイベントハンドラー（WebSocketProviderから直接呼び出される）
@@ -61,8 +61,9 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     });
   },
   
-  handleStartGame: () => {
-    set({ gameStarted: true });
+  handleStartGame: (startGameFn: () => void) => {
+    // サーバーにゲーム開始を送信するが、gameStartedは変更しない
+    startGameFn();
   },
   
   handleLeaveGame: () => {
