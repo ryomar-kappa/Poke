@@ -6,9 +6,11 @@ import type {
   WebSocketConnectionState,
   EventHandlers,
   WebSocketContextValue,
+  Player,
 } from "../types/websocket";
 import { useRoomStore } from "../stores/roomStore";
 import { usePlayerStore } from "../stores/playerStore";
+import { useGameStore } from "../stores/gameStore";
 
 // === Action Types ===
 type WebSocketAction =
@@ -145,11 +147,71 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         rooms_update: (message) => {
           if (!mountedRef.current) return;
           console.log("Rooms updated:", message.rooms);
+          console.log("Before update - current rooms:", useRoomStore.getState().rooms);
+          
+          // サーバーデータをクライアント形式に変換
+          const convertedRooms = message.rooms.map(room => ({
+            ...room,
+            players: room.players.map((player: any) => ({
+              playerId: player.id || player.playerId,
+              playerName: player.name || player.playerName
+            }))
+          }));
+          
+          console.log("Converted rooms:", convertedRooms);
           
           // roomStoreを直接更新
-          useRoomStore.getState().setRooms(message.rooms);
+          useRoomStore.getState().setRooms(convertedRooms);
+          
+          console.log("After update - current rooms:", useRoomStore.getState().rooms);
         },
 
+        game_started: (message) => {
+          if (!mountedRef.current) return;
+          console.log("Game started:", message);
+          
+          // ゲーム状態をgameStoreに保存
+          const gameState = {
+            isGameActive: message.gameState.isGameActive,
+            currentTurnPlayerId: message.gameState.currentTurnPlayerId,
+            player1State: {
+              hands: message.gameState.player1State.hands.map(card => ({
+                name: card.name,
+                imagePath: card.imagePath
+              })),
+              deck: message.gameState.player1State.deck.map(card => ({
+                name: card.name,
+                imagePath: card.imagePath
+              }))
+            },
+            player2State: {
+              hands: message.gameState.player2State.hands.map(card => ({
+                name: card.name,
+                imagePath: card.imagePath
+              })),
+              deck: message.gameState.player2State.deck.map(card => ({
+                name: card.name,
+                imagePath: card.imagePath
+              }))
+            }
+          };
+          
+          // プレイヤー情報を設定
+          const myPlayerId = usePlayerStore.getState().getPlayerId();
+          if (myPlayerId && message.players.length >= 2) {
+            const player1 = message.players[0];
+            const player2 = message.players[1];
+            
+            useGameStore.getState().setPlayerIds(myPlayerId, player1.id, player2.id);
+          }
+          
+          // ゲーム状態を設定
+          useGameStore.getState().setGameState(gameState);
+          useGameStore.getState().setCurrentRoomId(message.roomId);
+          
+          // roomStoreのゲーム開始状態も更新
+          useRoomStore.getState().setGameStarted(true);
+        },
 
         error: (message) => {
           if (!mountedRef.current) return;
@@ -274,6 +336,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
       
       // プレイヤー情報をクリア
       usePlayerStore.getState().clearCurrentPlayer();
+      
+      // ゲーム状態をクリア
+      useGameStore.getState().clearGameState();
     };
   }, []);
 

@@ -15,6 +15,11 @@ export default function WaitingRoom({ userName }: WaitingRoomProps) {
   } = useRoomStore();
 
   const currentRoomInfo = getCurrentRoomInfo();
+  
+  // デバッグ用ログ
+  console.log("WaitingRoom - currentRoom:", currentRoom);
+  console.log("WaitingRoom - currentRoomInfo:", currentRoomInfo);
+  console.log("WaitingRoom - all rooms:", useRoomStore.getState().rooms);
 
   const onStartGame = () => {
     handleStartGame();

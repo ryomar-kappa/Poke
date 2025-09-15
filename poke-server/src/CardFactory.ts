@@ -1,8 +1,6 @@
-import { Card } from './types';
+import { Card, Deck } from './types';
 
-export class Deck {
-  constructor(public cards: Card[]) {}
-
+export class CardFactory {
   static createSampleDeck(): Deck {
     const factory = new CardFactory();
     const cards: Card[] = [
@@ -38,9 +36,7 @@ export class Deck {
     ];
     return new Deck(cards);
   }
-}
 
-export class CardFactory {
   createSugoiTsurizao(): Card {
     return { name: 'すごいつりざお', imagePath: '/pokemon-cards/すごいつりざお.jpg' };
   }

@@ -12,8 +12,6 @@ import styles from "./App.module.css";
 
 // メインアプリケーションコンポーネント
 function AppContent() {
-  const [userName, setUserName] = useState("");
-
   const {
     currentRoom,
     gameStarted,
@@ -22,10 +20,8 @@ function AppContent() {
   } = useRoomStore();
 
   const {
-    currentPlayer,
     setPlayerName,
     getPlayerName,
-    isPlayerNameSet,
   } = usePlayerStore();
 
   const { connectionState, connect, createRoom, playerId } =
@@ -44,19 +40,22 @@ function AppContent() {
   };
 
   const handleNameChange = (name: string) => {
-    setUserName(name);
     setPlayerName(name, playerId || undefined);
     console.log("名前が変更されました:", name);
   };
 
   const handleCreateRoom = () => {
-    const playerName = getPlayerName() || userName;
+    const playerName = getPlayerName();
     console.log("ルーム作成開始:", playerName);
-    storeHandleCreateRoom(() => createRoom(playerName));
+    if (playerName) {
+      storeHandleCreateRoom(() => {
+        createRoom(playerName);
+      });
+    }
   };
 
   const handleLeaveGame = () => {
-    console.log("ゲーム終了:", currentRoom, userName);
+    console.log("ゲーム終了:", currentRoom, getPlayerName());
     storeHandleLeaveGame();
   };
 
@@ -93,7 +92,7 @@ function AppContent() {
   if (gameStarted && currentRoom) {
     return (
       <GameScreen
-        playerName={userName}
+        playerName={getPlayerName() || ""}
         roomId={currentRoom}
         playerId={playerId}
         onLeaveGame={handleLeaveGame}
@@ -121,7 +120,7 @@ function AppContent() {
         </header>
 
         <main className={styles.main}>
-          <WaitingRoom userName={getPlayerName() || userName} />
+          <WaitingRoom userName={getPlayerName() || ""} />
         </main>
       </div>
     );
@@ -134,8 +133,8 @@ function AppContent() {
         <div className={styles.headerContent}>
           <div>
             <h1 className={styles.title}>🎮 Pokeクライアント</h1>
-            {(getPlayerName() || userName) && (
-              <p className={styles.greeting}>こんにちは、{getPlayerName() || userName}さん！</p>
+            {getPlayerName() && (
+              <p className={styles.greeting}>こんにちは、{getPlayerName()}さん！</p>
             )}
             {playerId && (
               <p className={styles.playerId}>プレイヤーID: {playerId}</p>
@@ -163,7 +162,7 @@ function AppContent() {
             <button
               className={styles.createRoomButton}
               onClick={handleCreateRoom}
-              disabled={!userName.trim() || connectionState !== "connected"}
+              disabled={!getPlayerName()?.trim() || connectionState !== "connected"}
             >
               新しいルームを作成
             </button>

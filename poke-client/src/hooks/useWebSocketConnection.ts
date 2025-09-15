@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { WebSocketContext } from '../contexts/WebSocketContext';
-import type { WebSocketContextValue } from '../contexts/WebSocketContext';
+import type { WebSocketContextValue } from '../types/websocket';
 
 export function useWebSocketConnection(): WebSocketContextValue {
   const context = useContext(WebSocketContext);

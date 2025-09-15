@@ -59,6 +59,23 @@ export interface RoomsUpdateMessage {
   rooms: Room[];
 }
 
+export interface GameStartedMessage {
+  type: 'game_started';
+  roomId: string;
+  players: Array<{ id: string; name: string }>; // プレイヤー情報配列
+  gameState: {
+    isGameActive: boolean;
+    currentTurnPlayerId: string;
+    player1State: {
+      hands: Array<{ name: string; imagePath: string }>;
+      deck: Array<{ name: string; imagePath: string }>;
+    };
+    player2State: {
+      hands: Array<{ name: string; imagePath: string }>;
+      deck: Array<{ name: string; imagePath: string }>;
+    };
+  };
+}
 
 export interface ErrorMessage {
   type: 'error';
@@ -73,6 +90,7 @@ export type ServerMessage =
   | RoomCreatedMessage
   | RoomJoinedMessage
   | RoomsUpdateMessage
+  | GameStartedMessage
   | ErrorMessage;
 
 // === 状態管理型 ===
@@ -97,6 +115,7 @@ export interface EventHandlers {
   room_created?: MessageHandler<RoomCreatedMessage>;
   room_joined?: MessageHandler<RoomJoinedMessage>;
   rooms_update?: MessageHandler<RoomsUpdateMessage>;
+  game_started?: MessageHandler<GameStartedMessage>;
   error?: MessageHandler<ErrorMessage>;
 }
 

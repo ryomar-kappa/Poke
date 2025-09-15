@@ -1,4 +1,15 @@
-import { RoomId, PlayerId, Room, GameState, Game, Player } from './types';
+import {
+  RoomId,
+  PlayerId,
+  Room,
+  GameState,
+  Game,
+  Player,
+  Card,
+  PlayerState,
+  WebSocketRoom,
+} from './types';
+import { CardFactory } from './CardFactory';
 
 /**
  * ルーム管理クラス
@@ -55,13 +66,13 @@ export class RoomManager {
     if (!room) return false;
 
     // プレイヤーをルームから削除
-    const playerIndex = room.players.findIndex(p => p.id === playerId);
+    const playerIndex = room.players.findIndex((p) => p.id === playerId);
     if (playerIndex !== -1) {
       const player = room.players[playerIndex];
       player.currentRoom = undefined;
       room.players.splice(playerIndex, 1);
     }
-    
+
     this.playerRooms.delete(playerId);
 
     // 空のルームを削除
@@ -78,11 +89,14 @@ export class RoomManager {
    * ルーム一覧取得
    * @returns ルーム一覧（IDとメンバー数）
    */
-  getRoomList(): Array<{ id: RoomId; memberCount: number; players: Array<{ id: PlayerId; name: string }> }> {
+  getRoomList(): WebSocketRoom[] {
     return Array.from(this.rooms.values()).map((room) => ({
       id: room.id,
       memberCount: room.players.length,
-      players: room.players.map(player => ({ id: player.id, name: player.name })),
+      players: room.players.map((player) => ({
+        playerId: player.id,
+        playerName: player.name,
+      })),
     }));
   }
 
@@ -111,7 +125,7 @@ export class RoomManager {
    */
   getRoomMembers(roomId: RoomId): PlayerId[] {
     const room = this.rooms.get(roomId);
-    return room ? room.players.map(p => p.id) : [];
+    return room ? room.players.map((p) => p.id) : [];
   }
 
   /**
@@ -147,7 +161,12 @@ export class RoomManager {
    * デバッグ用：現在の状態を取得
    * @returns デバッグ情報
    */
-  getDebugInfo(): { roomCount: number; playerCount: number; rooms: RoomId[]; players: PlayerId[] } {
+  getDebugInfo(): {
+    roomCount: number;
+    playerCount: number;
+    rooms: RoomId[];
+    players: PlayerId[];
+    } {
     return {
       roomCount: this.rooms.size,
       playerCount: this.playerRooms.size,
@@ -164,17 +183,29 @@ export class RoomManager {
   startGame(roomId: RoomId): boolean {
     const room = this.rooms.get(roomId);
     if (!room || room.players.length < 2) {
-      return false; // ルームが存在しないか、参加者が2人未満
-    }
-
-    // 既にゲームが存在する場合は開始しない
-    if (this.games.has(roomId)) {
       return false;
     }
 
     // プレイヤー順序をランダムに決定
-    const playerOrder = room.players.map(p => p.id).sort(() => Math.random() - 0.5);
-    
+    const playerOrder = room.players
+      .map((p) => p.id)
+      .sort(() => Math.random() - 0.5);
+
+    // プレイヤー1とプレイヤー2の初期状態を作成
+    const player1Deck = CardFactory.createSampleDeck();
+    const player1Hand = player1Deck.draw(7); // 7枚ドロー
+    const player1State: PlayerState = {
+      hands: player1Hand,
+      deck: player1Deck.cards, // ドローした後の残りのデッキ
+    };
+
+    const player2Deck = CardFactory.createSampleDeck();
+    const player2Hand = player2Deck.draw(7); // 7枚ドロー
+    const player2State: PlayerState = {
+      hands: player2Hand,
+      deck: player2Deck.cards, // ドローした後の残りのデッキ
+    };
+
     // ゲームを作成
     const gameId = `game_${this.gameIdCounter++}`;
     const game: Game = {
@@ -183,9 +214,9 @@ export class RoomManager {
       gameState: {
         isGameActive: true,
         currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
-        playerOrder: playerOrder,
-        hands: {} // 初期状態では空の手札
-      }
+        player1State: player1State,
+        player2State: player2State,
+      },
     };
 
     this.games.set(roomId, game);
@@ -213,11 +244,14 @@ export class RoomManager {
       return false;
     }
 
-    const { playerOrder, currentTurnPlayerId } = game.gameState;
-    const currentIndex = playerOrder.indexOf(currentTurnPlayerId);
-    const nextIndex = (currentIndex + 1) % playerOrder.length;
-    
-    game.gameState.currentTurnPlayerId = playerOrder[nextIndex];
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+
+    const playerIds = room.players.map((p) => p.id);
+    const currentIndex = playerIds.indexOf(game.gameState.currentTurnPlayerId);
+    const nextIndex = (currentIndex + 1) % playerIds.length;
+
+    game.gameState.currentTurnPlayerId = playerIds[nextIndex];
     return true;
   }
 
@@ -262,7 +296,7 @@ export class RoomManager {
    */
   findPlayer(playerId: PlayerId): Player | undefined {
     for (const room of this.rooms.values()) {
-      const player = room.players.find(p => p.id === playerId);
+      const player = room.players.find((p) => p.id === playerId);
       if (player) return player;
     }
     return undefined;

@@ -230,8 +230,6 @@ class PokeServer {
     });
   }
 
-
-
   // ゲーム開始ハンドラー
   private handleStartGame(ws: WebSocket, playerId: PlayerId): void {
     const roomId = this.roomManager.getPlayerRoom(playerId);
@@ -247,7 +245,7 @@ class PokeServer {
     const gameStartedMessage: GameStartedMessage = {
       type: 'game_started',
       roomId: roomId,
-      players: roomPlayers.map(p => ({ id: p.id, name: p.name })),
+      players: roomPlayers.map(p => ({ playerId: p.id, playerName: p.name })),
       gameState: gameState
     };
     

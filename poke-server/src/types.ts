@@ -10,18 +10,48 @@ export interface Card {
   imagePath: string; // 画像パス
 }
 
+// Deck Entity
+export class Deck {
+  constructor(public cards: Card[]) {}
+
+  draw(count: number): Card[] {
+    const drawnCards: Card[] = [];
+    const drawCount = Math.min(count, this.cards.length);
+    
+    for (let i = 0; i < drawCount; i++) {
+      const card = this.cards.shift();
+      if (card) {
+        drawnCards.push(card);
+      }
+    }
+    
+    return drawnCards;
+  }
+
+  static createSampleDeck(): Deck {
+    // CardFactoryは外部で呼び出される際に設定される
+    return new Deck([]);
+  }
+}
+
 // Room Entity
 export interface Room {
   id: RoomId; // 一意のルーム識別子
   players: Player[]; // 参加者のプレイヤー配列
 }
 
+// Player State
+export interface PlayerState {
+  hands: Card[]; // プレイヤーの手札
+  deck: Card[]; // プレイヤーのデッキ
+}
+
 // Game State
 export interface GameState {
   isGameActive: boolean; // ゲームが開始されているかどうか
   currentTurnPlayerId: PlayerId; // 現在のターンのプレイヤーID
-  playerOrder: PlayerId[]; // プレイヤーの順番
-  hands: { [playerId: PlayerId]: Card[] }; // 各プレイヤーの手札
+  player1State: PlayerState; // プレイヤー1の状態
+  player2State: PlayerState; // プレイヤー2の状態
 }
 
 // Game Entity
@@ -48,6 +78,19 @@ export class Player {
 // =================================================================
 // WebSocket通信メッセージ型定義
 // =================================================================
+
+// WebSocket通信用のPlayer型定義（Player Entityとは別）
+export interface WebSocketPlayer {
+  playerId: PlayerId;
+  playerName: string;
+}
+
+// WebSocket通信用のRoom型定義（Room Entityとは別）
+export interface WebSocketRoom {
+  id: RoomId;
+  memberCount: number;
+  players: WebSocketPlayer[];
+}
 
 // クライアント → サーバー メッセージ
 export interface ClientToServerMessage {
@@ -86,24 +129,18 @@ export interface RoomCreatedMessage {
 export interface RoomJoinedMessage {
   type: 'room_joined';
   roomId: RoomId;
-  players: Array<{ playerId: PlayerId; playerName: string }>; // ルーム内の全プレイヤー
+  players: WebSocketPlayer[]; // ルーム内の全プレイヤー
 }
-
-
 
 export interface RoomsUpdateMessage {
   type: 'rooms_update';
-  rooms: Array<{
-    id: RoomId;
-    memberCount: number;
-    players: Array<{ id: PlayerId; name: string }>; // プレイヤー配列を追加
-  }>;
+  rooms: WebSocketRoom[];
 }
 
 export interface GameStartedMessage {
   type: 'game_started';
   roomId: RoomId;
-  players: Array<{ id: PlayerId; name: string }>; // プレイヤー情報配列
+  players: WebSocketPlayer[]; // プレイヤー情報配列
   gameState: GameState;
 }
 

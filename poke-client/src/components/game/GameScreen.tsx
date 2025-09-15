@@ -1,6 +1,7 @@
 import React from 'react';
 import BattleField from './BattleField';
 import HandArea from './HandArea';
+import { useGameStore, selectIsMyTurn, selectAmIPlayer1 } from '../../stores/gameStore';
 import styles from './GameScreen.module.css';
 
 interface GameScreenProps {
@@ -11,6 +12,13 @@ interface GameScreenProps {
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, onLeaveGame }) => {
+  // gameStoreから状態を取得
+  const isMyTurn = useGameStore(selectIsMyTurn);
+  const amIPlayer1 = useGameStore(selectAmIPlayer1);
+  const myHands = useGameStore(state => state.getMyHands());
+  const opponentHandCount = useGameStore(state => state.getOpponentHandCount());
+  const gameState = useGameStore(state => state.currentGameState);
+
   return (
     <div className={styles.gameScreen}>
       <header className={styles.header}>
@@ -20,6 +28,9 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
             <span>プレイヤー: {playerName || 'ゲスト'}</span>
             <span>ルーム: {roomId || 'N/A'}</span>
             {playerId && <span className={styles.playerIdInfo}>ID: {playerId}</span>}
+            <span className={styles.positionInfo}>
+              {amIPlayer1 ? 'プレイヤー1' : 'プレイヤー2'}
+            </span>
           </div>
         </div>
         {onLeaveGame && (
@@ -32,35 +43,56 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
       <main className={styles.gameArea}>
         <div className={styles.gameBoard}>
           {/* 相手陣 */}
-          <BattleField type="opponent" />
+          <BattleField type="opponent" handCount={opponentHandCount} />
 
           {/* ゲーム中央エリア */}
           <div className={styles.centerArea}>
             <div className={styles.gameInfo}>
-              ターン情報・その他
+              <div className={styles.turnInfo}>
+                {isMyTurn ? 'あなたのターン' : '相手のターン'}
+              </div>
+              {gameState && (
+                <div className={styles.gameStateInfo}>
+                  現在のプレイヤー: {gameState.currentTurnPlayerId}
+                </div>
+              )}
             </div>
           </div>
 
           {/* 自陣 */}
-          <BattleField type="player" playerName={playerName} />
+          <BattleField type="player" playerName={playerName} handCount={myHands.length} />
         </div>
 
         <div className={styles.gameControls}>
-          <button className={styles.actionButton}>
+          <button 
+            className={`${styles.actionButton} ${!isMyTurn ? styles.disabled : ''}`}
+            disabled={!isMyTurn}
+          >
             アクション
           </button>
-          <button className={styles.actionButton}>
+          <button 
+            className={`${styles.actionButton} ${!isMyTurn ? styles.disabled : ''}`}
+            disabled={!isMyTurn}
+          >
             パス
           </button>
         </div>
 
         {/* 手札エリア */}
-        <HandArea playerName={playerName} />
+        <HandArea playerName={playerName} hands={myHands} />
       </main>
 
       <footer className={styles.footer}>
         <div className={styles.gameStatus}>
-          ゲーム状態: 待機中
+          ゲーム状態: {gameState?.isGameActive ? 'ゲーム中' : '待機中'}
+          {gameState && (
+            <>
+              <span className={styles.separator}>|</span>
+              <span>自分の手札: {myHands.length}枚</span>
+              <span className={styles.separator}>|</span>
+              <span>相手の手札: {opponentHandCount}枚</span>
+            </>
+          )}
         </div>
       </footer>
     </div>

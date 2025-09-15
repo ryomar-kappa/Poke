@@ -71,6 +71,9 @@ export class WebSocketClient {
       case 'rooms_update':
         this.handlers.rooms_update?.(message);
         break;
+      case 'game_started':
+        this.handlers.game_started?.(message);
+        break;
       case 'error':
         this.handlers.error?.(message);
         break;
@@ -103,13 +106,14 @@ export class WebSocketClient {
     this.ws.send(JSON.stringify(message));
   }
 
-  createRoom(): void {
+  createRoom(playerName?: string): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not connected');
     }
 
     const message: ClientMessage = {
-      type: 'create_room'
+      type: 'create_room',
+      playerName: playerName
     };
 
     this.ws.send(JSON.stringify(message));
