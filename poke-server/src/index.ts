@@ -8,7 +8,7 @@ const PORT = process.env.PORT || 8080;
 
 class PokeServer {
   private wss: WebSocket.Server;
-  private server: any;
+  private server: import('http').Server;
   private app: express.Application;
 
   constructor(port: number) {
@@ -45,7 +45,7 @@ class PokeServer {
   }
 
   private setupWebSocketHandlers(): void {
-    this.wss.on('connection', (ws: WebSocket, req) => {
+    this.wss.on('connection', (ws: WebSocket) => {
       const clientId = this.generateClientId();
       console.log(`🔌 Client connected: ${clientId}`);
       
@@ -53,7 +53,7 @@ class PokeServer {
         this.handleMessage(ws, clientId, data);
       });
 
-      ws.on('close', (code: number, reason: Buffer) => {
+      ws.on('close', (code: number) => {
         console.log(`🔌 Client disconnected: ${clientId} (${code})`);
       });
 
@@ -100,7 +100,7 @@ class PokeServer {
     }
   }
 
-  private handlePoke(ws: WebSocket, clientId: string, message: any): void {
+  private handlePoke(ws: WebSocket, clientId: string, message: { type: string; target?: string; message?: string }): void {
     const response = {
       type: 'poke_response',
       from: clientId,
@@ -116,7 +116,7 @@ class PokeServer {
     }
   }
 
-  private broadcast(message: any, excludeClientId?: string): void {
+  private broadcast(message: Record<string, unknown>, excludeClientId?: string): void {
     this.wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
         this.sendMessage(client as WebSocket, {
@@ -129,7 +129,7 @@ class PokeServer {
     });
   }
 
-  private sendMessage(ws: WebSocket, message: any): void {
+  private sendMessage(ws: WebSocket, message: Record<string, unknown>): void {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(message));
     }
@@ -139,7 +139,7 @@ class PokeServer {
     return `client_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   }
 
-  getStats() {
+  getStats(): { connectedClients: number; serverUptime: number } {
     return {
       connectedClients: this.wss.clients.size,
       serverUptime: process.uptime()
@@ -148,7 +148,7 @@ class PokeServer {
 }
 
 // Start the server
-const pokeServer = new PokeServer(Number(PORT));
+new PokeServer(Number(PORT));
 
 // Handle graceful shutdown
 process.on('SIGTERM', () => {

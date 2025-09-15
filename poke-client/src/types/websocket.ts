@@ -1,5 +1,15 @@
 // WebSocket イベント型定義（基本のみ）
 
+// === Room型定義 ===
+export interface Room {
+  id: string;
+  name: string;
+  playerCount: number;
+  maxPlayers: number;
+  isActive: boolean;
+  createdAt: Date;
+}
+
 // === 送信イベント ===
 export interface PingMessage {
   type: 'ping';
@@ -51,4 +61,16 @@ export interface EventHandlers {
   welcome?: MessageHandler<WelcomeMessage>;
   pong?: MessageHandler<PongMessage>;
   error?: MessageHandler<ErrorMessage>;
+}
+
+// === WebSocketContextValue型 ===
+export interface WebSocketContextValue {
+  connection: WebSocketConnectionState;
+  connect: () => Promise<void>;
+  disconnect: () => void;
+  ping: () => boolean;
+  isConnected: boolean;
+  isConnecting: boolean;
+  hasError: boolean;
+  connectionState: 'disconnected' | 'connecting' | 'connected' | 'error';
 }

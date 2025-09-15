@@ -1,4 +1,4 @@
-import { useWebSocketConnection } from '../../../contexts/WebSocketContext';
+import { useWebSocketConnection } from '../../../hooks/useWebSocketConnection';
 import styles from './ConnectionStatus.module.css';
 
 interface ConnectionStatusProps {

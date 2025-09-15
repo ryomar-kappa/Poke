@@ -1,22 +1,18 @@
 openapi: 3.0.3
 info:
-  title: Poke Server WebSocket API
+  title: Poke Server API
   description: |
     WebSocketベースのリアルタイム通信サーバーAPI
-
+    
     ## 接続情報
     - **Protocol**: WebSocket
-    - **Port**: 8080 (環境変数PORTで変更可能)
-    - **Endpoint**: `ws://localhost:8080`
-
+    - **HTTP Port**: 8080 (環境変数PORTで変更可能)
+    - **WebSocket Endpoint**: `ws://localhost:8080`
+    - **REST API Endpoint**: `http://localhost:8080`
+    
     ## メッセージ形式
-    全てのメッセージはJSON形式で送受信されます。
-
-    ## ルーム機能
-    - クライアントは同時に1つのルームのみ参加可能
-    - ルーム作成者が自動的にルームに参加
-    - 空のルームは自動削除
-
+    WebSocketメッセージは全てJSON形式で送受信されます。
+    
   version: 1.0.0
   contact:
     name: Poke Server API Support
@@ -24,23 +20,56 @@ info:
     name: ISC
 
 servers:
-  - url: ws://localhost:8080
+  - url: http://localhost:8080
     description: Development server
 
 paths:
   /:
     get:
-      summary: WebSocket Connection Endpoint
-      description: WebSocket接続を確立するエンドポイント
+      summary: API情報取得
+      description: サーバー情報とAPIドキュメントのリンクを取得
+      tags:
+        - API Info
       responses:
-        '101':
-          description: WebSocket接続確立
-        '400':
-          description: 不正なリクエスト
+        '200':
+          description: サーバー情報
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerInfo'
+
+  /api-docs:
+    get:
+      summary: Swagger UI
+      description: このAPIドキュメント
+      tags:
+        - API Info
+      responses:
+        '200':
+          description: Swagger UI HTML
 
 components:
   schemas:
-    # ===== 送信メッセージスキーマ =====
+    ServerInfo:
+      type: object
+      properties:
+        message:
+          type: string
+          description: サーバーメッセージ
+        documentation:
+          type: string
+          format: uri
+          description: APIドキュメントURL
+        websocket:
+          type: string
+          format: uri
+          description: WebSocketエンドポイント
+      example:
+        message: "Poke Server API"
+        documentation: "http://localhost:8080/api-docs"
+        websocket: "ws://localhost:8080"
+
+    # ===== WebSocket 送信メッセージスキーマ =====
     PingMessage:
       type: object
       required:
@@ -51,7 +80,26 @@ components:
           enum: [ping]
           description: ヘルスチェック
       example:
-        type: ping
+        type: "ping"
+
+    PokeMessage:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [poke]
+        target:
+          type: string
+          description: 対象（'all'で全体、未指定でサーバー）
+        message:
+          type: string
+          description: 送信メッセージ
+      example:
+        type: "poke"
+        target: "all"
+        message: "Hello everyone!"
 
     BroadcastMessage:
       type: object
@@ -65,90 +113,13 @@ components:
         payload:
           type: object
           description: ブロードキャストするデータ
-          properties:
-            message:
-              type: string
-            data:
-              type: object
       example:
-        type: broadcast
+        type: "broadcast"
         payload:
           message: "Hello everyone!"
           data: { type: "announcement" }
 
-    CreateRoomMessage:
-      type: object
-      required:
-        - type
-        - roomId
-      properties:
-        type:
-          type: string
-          enum: [create_room]
-        roomId:
-          type: string
-          maxLength: 50
-          description: 作成するルームID
-        roomName:
-          type: string
-          description: ルームの表示名（オプション）
-        maxMembers:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 100
-          description: 最大参加者数
-      example:
-        type: create_room
-        roomId: "room_001"
-        roomName: "Gaming Room"
-        maxMembers: 50
-
-    JoinRoomMessage:
-      type: object
-      required:
-        - type
-        - roomId
-      properties:
-        type:
-          type: string
-          enum: [join_room]
-        roomId:
-          type: string
-          maxLength: 50
-          description: 参加するルームID
-      example:
-        type: join_room
-        roomId: "room_001"
-
-    LeaveRoomMessage:
-      type: object
-      required:
-        - type
-      properties:
-        type:
-          type: string
-          enum: [leave_room]
-      example:
-        type: leave_room
-
-    RoomMessage:
-      type: object
-      required:
-        - type
-        - message
-      properties:
-        type:
-          type: string
-          enum: [room_message]
-        message:
-          type: string
-          description: ルーム内に送信するメッセージ
-      example:
-        type: room_message
-        message: "Hello room members!"
-
-    # ===== 受信メッセージスキーマ =====
+    # ===== WebSocket 受信メッセージスキーマ =====
     WelcomeResponse:
       type: object
       properties:
@@ -162,7 +133,7 @@ components:
           type: string
           description: 歓迎メッセージ
       example:
-        type: welcome
+        type: "welcome"
         clientId: "client_1642123456789_abc123def"
         message: "Connected to Poke Server"
 
@@ -177,41 +148,33 @@ components:
           format: int64
           description: サーバーの現在時刻（UnixTime）
       example:
-        type: pong
+        type: "pong"
         timestamp: 1642123456789
 
-    RoomCreatedResponse:
+    PokeResponse:
       type: object
       properties:
         type:
           type: string
-          enum: [room_created]
-        roomId:
+          enum: [poke_response]
+        from:
           type: string
-          description: 作成されたルームID
-        roomName:
+          description: 送信者のクライアントID
+        target:
           type: string
-          description: ルーム名
-        creator:
+          description: 対象
+        message:
           type: string
-          description: 作成者のクライアントID
-        maxMembers:
-          type: integer
-          description: 最大参加者数
-        currentMembers:
-          type: integer
-          description: 現在の参加者数
+          description: メッセージ内容
         timestamp:
           type: integer
           format: int64
-          description: 作成時刻
+          description: 送信時刻
       example:
-        type: room_created
-        roomId: "room_001"
-        roomName: "Gaming Room"
-        creator: "client_1642123456789_abc123def"
-        maxMembers: 50
-        currentMembers: 1
+        type: "poke_response"
+        from: "client_1642123456789_abc123def"
+        target: "server"
+        message: "poke!"
         timestamp: 1642123456789
 
     BroadcastResponse:
@@ -227,134 +190,16 @@ components:
           type: integer
           format: int64
           description: 送信時刻
-        payload:
+        message:
           type: object
           description: 元のブロードキャスト内容
       example:
-        type: broadcast
+        type: "broadcast"
         from: "client_1642123456789_abc123def"
         timestamp: 1642123456789
-        payload:
+        message:
           message: "Hello everyone!"
           data: { type: "announcement" }
-
-    RoomJoinedResponse:
-      type: object
-      properties:
-        type:
-          type: string
-          enum: [room_joined]
-        roomId:
-          type: string
-          description: 参加したルームID
-        memberCount:
-          type: integer
-          description: ルーム内の現在のメンバー数
-        timestamp:
-          type: integer
-          format: int64
-          description: 参加時刻
-      example:
-        type: room_joined
-        roomId: "room_001"
-        memberCount: 5
-        timestamp: 1642123456789
-
-    RoomLeftResponse:
-      type: object
-      properties:
-        type:
-          type: string
-          enum: [room_left]
-        roomId:
-          type: string
-          description: 退室したルームID
-        timestamp:
-          type: integer
-          format: int64
-          description: 退室時刻
-      example:
-        type: room_left
-        roomId: "room_001"
-        timestamp: 1642123456789
-
-    RoomBroadcastResponse:
-      type: object
-      properties:
-        type:
-          type: string
-          enum: [room_broadcast]
-        from:
-          type: string
-          description: 送信者のクライアントID
-        roomId:
-          type: string
-          description: 対象ルームID
-        message:
-          type: string
-          description: メッセージ内容
-        timestamp:
-          type: integer
-          format: int64
-          description: 送信時刻
-      example:
-        type: room_broadcast
-        from: "client_1642123456789_abc123def"
-        roomId: "room_001"
-        message: "Hello room members!"
-        timestamp: 1642123456789
-
-    UserJoinedRoomResponse:
-      type: object
-      properties:
-        type:
-          type: string
-          enum: [user_joined_room]
-        clientId:
-          type: string
-          description: 参加したクライアントID
-        roomId:
-          type: string
-          description: 対象ルームID
-        memberCount:
-          type: integer
-          description: 現在のメンバー数
-        timestamp:
-          type: integer
-          format: int64
-          description: 参加時刻
-      example:
-        type: user_joined_room
-        clientId: "client_1642123456789_abc123def"
-        roomId: "room_001"
-        memberCount: 6
-        timestamp: 1642123456789
-
-    UserLeftRoomResponse:
-      type: object
-      properties:
-        type:
-          type: string
-          enum: [user_left_room]
-        clientId:
-          type: string
-          description: 退室したクライアントID
-        roomId:
-          type: string
-          description: 対象ルームID
-        memberCount:
-          type: integer
-          description: 現在のメンバー数
-        timestamp:
-          type: integer
-          format: int64
-          description: 退室時刻
-      example:
-        type: user_left_room
-        clientId: "client_1642123456789_abc123def"
-        roomId: "room_001"
-        memberCount: 4
-        timestamp: 1642123456789
 
     ErrorResponse:
       type: object
@@ -365,25 +210,9 @@ components:
         message:
           type: string
           description: エラーメッセージ
-        code:
-          type: string
-          enum:
-            - INVALID_MESSAGE_TYPE
-            - INVALID_JSON
-            - NOT_IN_ROOM
-            - ROOM_ID_TOO_LONG
-            - ROOM_FULL
-            - ROOM_ALREADY_EXISTS
-          description: エラーコード
-        timestamp:
-          type: integer
-          format: int64
-          description: エラー発生時刻
       example:
-        type: error
+        type: "error"
         message: "Unknown message type: invalid_type"
-        code: "INVALID_MESSAGE_TYPE"
-        timestamp: 1642123456789
 
   # WebSocketメッセージフロー定義
   messages:
@@ -391,11 +220,8 @@ components:
     clientMessages:
       oneOf:
         - $ref: '#/components/schemas/PingMessage'
+        - $ref: '#/components/schemas/PokeMessage'
         - $ref: '#/components/schemas/BroadcastMessage'
-        - $ref: '#/components/schemas/CreateRoomMessage'
-        - $ref: '#/components/schemas/JoinRoomMessage'
-        - $ref: '#/components/schemas/LeaveRoomMessage'
-        - $ref: '#/components/schemas/RoomMessage'
       discriminator:
         propertyName: type
 
@@ -404,13 +230,8 @@ components:
       oneOf:
         - $ref: '#/components/schemas/WelcomeResponse'
         - $ref: '#/components/schemas/PongResponse'
-        - $ref: '#/components/schemas/RoomCreatedResponse'
+        - $ref: '#/components/schemas/PokeResponse'
         - $ref: '#/components/schemas/BroadcastResponse'
-        - $ref: '#/components/schemas/RoomJoinedResponse'
-        - $ref: '#/components/schemas/RoomLeftResponse'
-        - $ref: '#/components/schemas/RoomBroadcastResponse'
-        - $ref: '#/components/schemas/UserJoinedRoomResponse'
-        - $ref: '#/components/schemas/UserLeftRoomResponse'
         - $ref: '#/components/schemas/ErrorResponse'
       discriminator:
         propertyName: type
@@ -419,32 +240,33 @@ components:
 x-websocket-info:
   description: |
     ## WebSocket接続フロー
-
+    
     1. **接続確立**: `ws://localhost:8080` に接続
     2. **Welcome受信**: サーバーから `welcome` メッセージを受信
     3. **メッセージ交換**: JSON形式でメッセージを送受信
-    4. **切断**: 接続終了時に自動的にルームから退室
-
+    4. **切断**: 接続終了時に自動的にクリーンアップ
+    
+    ## 利用可能なメッセージタイプ
+    
+    ### 送信可能なメッセージ
+    - `ping`: ヘルスチェック
+    - `poke`: Pokeメッセージ送信
+    - `broadcast`: ブロードキャストメッセージ
+    
+    ### 受信可能なメッセージ
+    - `welcome`: 接続確立時の歓迎メッセージ
+    - `pong`: pingへの応答
+    - `poke_response`: pokeメッセージへの応答
+    - `broadcast`: 他のクライアントからのブロードキャスト
+    - `error`: エラー通知
+    
     ## エラーハンドリング
-
-    - 不正なJSON → `INVALID_JSON` エラー
-    - 不正なメッセージタイプ → `INVALID_MESSAGE_TYPE` エラー
-    - ルーム未参加での操作 → `NOT_IN_ROOM` エラー
-    - ルームID制限違反 → `ROOM_ID_TOO_LONG` エラー
-    - ルーム満員 → `ROOM_FULL` エラー
-    - 重複ルーム作成 → `ROOM_ALREADY_EXISTS` エラー
-
-    ## 制約事項
-
-    - **ルームID**: 50文字以内
-    - **同時参加ルーム**: クライアントあたり1つまで  
-    - **最大参加者数**: ルームあたり100人まで
-    - **永続化**: なし（メモリ内のみ）
+    
+    - 不正なJSON → `Invalid JSON format` エラー
+    - 不正なメッセージタイプ → `Unknown message type` エラー
 
 tags:
-  - name: Connection
-    description: 接続管理
-  - name: Messaging
-    description: メッセージング
-  - name: Room
-    description: ルーム機能
+  - name: API Info
+    description: API情報とドキュメント
+  - name: WebSocket
+    description: WebSocket通信

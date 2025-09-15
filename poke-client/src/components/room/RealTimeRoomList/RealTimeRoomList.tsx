@@ -1,12 +1,8 @@
-import { useWebSocketConnection } from '../../../contexts/WebSocketContext';
+import { useWebSocketConnection } from '../../../hooks/useWebSocketConnection';
 import styles from './RealTimeRoomList.module.css';
 
-interface RealTimeRoomListProps {
-  onRoomSelect?: (room: any) => void;
-  userName: string;
-}
 
-export default function RealTimeRoomList({ userName }: RealTimeRoomListProps) {
+export default function RealTimeRoomList() {
   const { isConnected } = useWebSocketConnection();
 
   if (!isConnected) {
