@@ -5,10 +5,11 @@ import styles from './GameScreen.module.css';
 interface GameScreenProps {
   playerName?: string;
   roomId?: string;
+  playerId?: string | null;
   onLeaveGame?: () => void;
 }
 
-const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, onLeaveGame }) => {
+const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, onLeaveGame }) => {
   return (
     <div className={styles.gameScreen}>
       <header className={styles.header}>
@@ -17,6 +18,7 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, onLeaveGame
           <div className={styles.playerInfo}>
             <span>プレイヤー: {playerName || 'ゲスト'}</span>
             <span>ルーム: {roomId || 'N/A'}</span>
+            {playerId && <span className={styles.playerIdInfo}>ID: {playerId}</span>}
           </div>
         </div>
         {onLeaveGame && (

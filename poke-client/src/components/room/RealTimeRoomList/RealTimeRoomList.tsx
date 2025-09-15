@@ -3,7 +3,7 @@ import styles from './RealTimeRoomList.module.css';
 
 
 export default function RealTimeRoomList() {
-  const { isConnected } = useWebSocketConnection();
+  const { isConnected, rooms } = useWebSocketConnection();
 
   if (!isConnected) {
     return (
@@ -22,9 +22,29 @@ export default function RealTimeRoomList() {
         <div className={styles.status}>🔴 LIVE</div>
       </div>
       
-      <div className={styles.placeholder}>
-        <p>リアルタイム機能は今後実装予定です</p>
-        <p>現在は基本的なWebSocket接続のみ対応</p>
+      <div className={styles.roomListContainer}>
+        {rooms.length === 0 ? (
+          <div className={styles.emptyState}>
+            <p>現在、利用可能なルームはありません</p>
+            <p>新しいルームを作成してゲームを始めましょう！</p>
+          </div>
+        ) : (
+          <div className={styles.roomGrid}>
+            {rooms.map((room) => (
+              <div key={room.id} className={styles.roomCard}>
+                <div className={styles.roomInfo}>
+                  <div className={styles.roomId}>ルーム: {room.id}</div>
+                  <div className={styles.memberCount}>
+                    参加者: {room.memberCount}人
+                  </div>
+                </div>
+                <button className={styles.joinButton}>
+                  参加する
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

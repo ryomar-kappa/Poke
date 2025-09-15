@@ -5,9 +5,10 @@ interface WaitingRoomProps {
   userName: string;
   onLeaveRoom: () => void;
   onStartGame?: () => void;
+  isLoading?: boolean;
 }
 
-export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame }: WaitingRoomProps) {
+export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame, isLoading }: WaitingRoomProps) {
   return (
     <div className={styles.waitingRoom}>
       <div className={styles.header}>
@@ -23,7 +24,13 @@ export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame
       <div className={styles.roomInfo}>
         <div className={styles.roomId}>
           <span className={styles.label}>ルームID:</span>
-          <span className={styles.value}>{roomId}</span>
+          <span className={styles.value}>
+            {isLoading ? (
+              <span className={styles.loading}>作成中...</span>
+            ) : (
+              roomId
+            )}
+          </span>
         </div>
         <div className={styles.userName}>
           <span className={styles.label}>あなたの名前:</span>
@@ -32,13 +39,16 @@ export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame
       </div>
       
       <div className={styles.status}>
-        <p>他のプレイヤーの参加を待っています...</p>
+        <p>
+          {isLoading ? 'ルームを作成しています...' : '他のプレイヤーの参加を待っています...'}
+        </p>
       </div>
       
       <div className={styles.gameControls}>
         <button 
           className={styles.startGameButton}
           onClick={onStartGame}
+          disabled={isLoading}
         >
           🎮 ゲーム開始
         </button>

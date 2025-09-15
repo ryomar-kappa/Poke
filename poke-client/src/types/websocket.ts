@@ -3,11 +3,7 @@
 // === Room型定義 ===
 export interface Room {
   id: string;
-  name: string;
-  playerCount: number;
-  maxPlayers: number;
-  isActive: boolean;
-  createdAt: Date;
+  memberCount: number;
 }
 
 // === 送信イベント ===
@@ -29,6 +25,16 @@ export interface PongMessage {
   timestamp: number;
 }
 
+export interface RoomCreatedMessage {
+  type: 'room_created';
+  roomId: string;
+}
+
+export interface RoomsUpdateMessage {
+  type: 'rooms_update';
+  rooms: Room[];
+}
+
 export interface ErrorMessage {
   type: 'error';
   message: string;
@@ -39,6 +45,8 @@ export interface ErrorMessage {
 export type ServerMessage = 
   | WelcomeMessage
   | PongMessage
+  | RoomCreatedMessage
+  | RoomsUpdateMessage
   | ErrorMessage;
 
 // === 状態管理型 ===
@@ -52,6 +60,7 @@ export interface WebSocketConnectionState {
 
 export interface WebSocketState {
   connection: WebSocketConnectionState;
+  rooms: Room[];
 }
 
 // === イベントハンドラー型 ===
@@ -60,6 +69,8 @@ export type MessageHandler<T extends ServerMessage> = (message: T) => void;
 export interface EventHandlers {
   welcome?: MessageHandler<WelcomeMessage>;
   pong?: MessageHandler<PongMessage>;
+  room_created?: MessageHandler<RoomCreatedMessage>;
+  rooms_update?: MessageHandler<RoomsUpdateMessage>;
   error?: MessageHandler<ErrorMessage>;
 }
 

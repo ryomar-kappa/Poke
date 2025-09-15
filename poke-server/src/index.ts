@@ -4,7 +4,19 @@ import express from 'express';
 import cors from 'cors';
 import { swaggerSpec, swaggerUi, swaggerOptions } from './swagger';
 import { RoomManager } from './RoomManager';
-import { RoomId, PlayerId } from './types';
+import { 
+  RoomId, 
+  PlayerId, 
+  ClientToServerMessage, 
+  ServerToClientMessage,
+  WelcomeMessage,
+  PongMessage,
+  RoomCreatedMessage,
+  RoomJoinedMessage,
+  PlayerJoinedMessage,
+  RoomsUpdateMessage,
+  ErrorMessage
+} from './types';
 
 const PORT = process.env.PORT || 8080;
 
@@ -73,23 +85,26 @@ class PokeServer {
       });
 
       // Send welcome message
-      this.sendMessage(ws, {
+      const welcomeMessage: WelcomeMessage = {
         type: 'welcome',
         clientId: playerId,
         message: 'Connected to Poke Server'
-      });
+      };
+      this.sendMessage(ws, welcomeMessage);
     });
   }
 
   private handleMessage(ws: WebSocket, playerId: PlayerId, data: WebSocket.Data): void {
     try {
-      const message = JSON.parse(data.toString());
+      const message: ClientToServerMessage = JSON.parse(data.toString());
       console.log(`📨 Message from ${playerId}:`, message);
 
       switch (message.type) {
-      case 'ping':
-        this.sendMessage(ws, { type: 'pong', timestamp: Date.now() });
+      case 'ping': {
+        const pongMessage: PongMessage = { type: 'pong', timestamp: Date.now() };
+        this.sendMessage(ws, pongMessage);
         break;
+      }
       case 'create_room':
         this.handleCreateRoom(ws);
         break;
@@ -102,11 +117,13 @@ class PokeServer {
       case 'leave_room':
         this.handleLeaveRoom(ws, playerId);
         break;
-      default:
-        this.sendMessage(ws, {
+      default: {
+        const errorMessage: ErrorMessage = {
           type: 'error',
-          message: `Unknown message type: ${message.type}`
-        });
+          message: `Unknown message type: ${(message as { type?: string }).type}`
+        };
+        this.sendMessage(ws, errorMessage);
+      }
       }
     } catch (error) {
       console.error(`❌ Failed to parse message from ${playerId}:`, error);
@@ -117,7 +134,7 @@ class PokeServer {
     }
   }
 
-  private broadcast(message: Record<string, unknown>): void {
+  private broadcast(message: ServerToClientMessage): void {
     this.wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
         this.sendMessage(client as WebSocket, message);
@@ -125,7 +142,7 @@ class PokeServer {
     });
   }
 
-  private sendMessage(ws: WebSocket, message: Record<string, unknown>): void {
+  private sendMessage(ws: WebSocket, message: ServerToClientMessage): void {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(message));
     }
@@ -145,14 +162,16 @@ class PokeServer {
   // ルーム作成ハンドラー
   private handleCreateRoom(ws: WebSocket): void {
     const room = this.roomManager.createRoom();
-    this.sendMessage(ws, { type: 'room_created', roomId: room.id });
+    const roomCreatedMessage: RoomCreatedMessage = { type: 'room_created', roomId: room.id };
+    this.sendMessage(ws, roomCreatedMessage);
     this.broadcastRoomUpdate();
   }
 
   // ルーム一覧取得ハンドラー
   private handleGetRooms(ws: WebSocket): void {
     const rooms = this.roomManager.getRoomList();
-    this.sendMessage(ws, { type: 'rooms_update', rooms });
+    const roomsUpdateMessage: RoomsUpdateMessage = { type: 'rooms_update', rooms };
+    this.sendMessage(ws, roomsUpdateMessage);
   }
 
   // ルーム参加ハンドラー
@@ -160,20 +179,17 @@ class PokeServer {
     const success = this.roomManager.joinRoom(playerId, roomId);
     if (success) {
       // 参加者に成功通知
-      this.sendMessage(ws, { type: 'room_joined', roomId: roomId });
+      const roomJoinedMessage: RoomJoinedMessage = { type: 'room_joined', roomId: roomId };
+      this.sendMessage(ws, roomJoinedMessage);
       
       // ルーム内の他のプレイヤーに参加通知
-      this.broadcastToRoom(roomId, {
-        type: 'player_joined',
-        playerId: playerId,
-        roomId: roomId,
-        memberCount: this.roomManager.getRoomMembers(roomId).length
-      }, playerId);
+      this.broadcastPlayerJoined(roomId, playerId);
       
       // 全プレイヤーにルーム一覧更新通知
       this.broadcastRoomUpdate();
     } else {
-      this.sendMessage(ws, { type: 'error', message: 'Room not found' });
+      const errorMessage: ErrorMessage = { type: 'error', message: 'Room not found' };
+      this.sendMessage(ws, errorMessage);
     }
   }
 
@@ -188,17 +204,40 @@ class PokeServer {
   // ルーム一覧更新をブロードキャスト
   private broadcastRoomUpdate(): void {
     const rooms = this.roomManager.getRoomList();
-    this.broadcast({ type: 'rooms_update', rooms });
+    const roomsUpdateMessage: RoomsUpdateMessage = { type: 'rooms_update', rooms };
+    this.broadcast(roomsUpdateMessage);
   }
 
   // ルーム内のプレイヤーにブロードキャスト
-  private broadcastToRoom(roomId: RoomId, message: Record<string, unknown>, excludePlayerId?: PlayerId): void {
+  private broadcastToRoom(roomId: RoomId, message: ServerToClientMessage, excludePlayerId?: PlayerId): void {
     const roomMembers = this.roomManager.getRoomMembers(roomId);
     roomMembers.forEach(memberId => {
       if (memberId !== excludePlayerId) {
         const memberWs = this.playerConnections.get(memberId);
         if (memberWs) {
           this.sendMessage(memberWs, message);
+        }
+      }
+    });
+  }
+
+  // プレイヤー参加通知（各受信者に個別のメッセージを送信）
+  private broadcastPlayerJoined(roomId: RoomId, joinedPlayerId: PlayerId): void {
+    const roomMembers = this.roomManager.getRoomMembers(roomId);
+    const memberCount = roomMembers.length;
+    
+    roomMembers.forEach(memberId => {
+      if (memberId !== joinedPlayerId) {
+        const memberWs = this.playerConnections.get(memberId);
+        if (memberWs) {
+          const playerJoinedMessage: PlayerJoinedMessage = {
+            type: 'player_joined',
+            myPlayerId: memberId,
+            joinedPlayerId: joinedPlayerId,
+            roomId: roomId,
+            memberCount: memberCount
+          };
+          this.sendMessage(memberWs, playerJoinedMessage);
         }
       }
     });

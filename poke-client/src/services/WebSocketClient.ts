@@ -65,6 +65,9 @@ export class WebSocketClient {
       case 'room_created':
         this.handlers.room_created?.(message);
         break;
+      case 'rooms_update':
+        this.handlers.rooms_update?.(message);
+        break;
       case 'error':
         this.handlers.error?.(message);
         break;

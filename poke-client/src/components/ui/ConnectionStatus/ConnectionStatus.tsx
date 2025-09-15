@@ -69,13 +69,6 @@ export default function ConnectionStatus({
 
       {showDetails && (
         <div className={styles.connectionDetails}>
-          {connection.clientId && (
-            <div className={styles.detailItem}>
-              <span className={styles.detailLabel}>クライアントID:</span>
-              <span className={styles.detailValue}>{connection.clientId.slice(0, 8)}...</span>
-            </div>
-          )}
-          
           {connection.latency && (
             <div className={styles.detailItem}>
               <span className={styles.detailLabel}>レイテンシ:</span>

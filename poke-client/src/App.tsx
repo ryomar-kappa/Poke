@@ -13,7 +13,8 @@ function AppContent() {
   const [userName, setUserName] = useState('');
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [gameStarted, setGameStarted] = useState(false);
-  const { connectionState, connect, createRoom } = useWebSocketConnection();
+  const [roomLoading, setRoomLoading] = useState(false);
+  const { connectionState, connect, createRoom, setRoomCreatedCallback, playerId } = useWebSocketConnection();
 
   // アプリ起動時に自動接続
   useEffect(() => {
@@ -28,6 +29,15 @@ function AppContent() {
     autoConnect();
   }, [connect]);
 
+  // room_createdイベントのコールバック設定
+  useEffect(() => {
+    setRoomCreatedCallback((roomId: string) => {
+      console.log('ルーム作成完了:', roomId);
+      setCurrentRoom(roomId);
+      setRoomLoading(false);
+    });
+  }, [setRoomCreatedCallback]);
+
   const handleNameChange = (name: string) => {
     setUserName(name);
     console.log('名前が変更されました:', name);
@@ -35,6 +45,9 @@ function AppContent() {
 
   const handleCreateRoom = () => {
     console.log('ルーム作成開始:', userName);
+    // ローディング状態を開始し、待機画面に遷移
+    setRoomLoading(true);
+    setCurrentRoom('loading');
     // WebSocket経由でサーバーにルーム作成リクエストを送信
     createRoom();
     // ルームIDはサーバーから room_created イベントで通知される
@@ -43,6 +56,7 @@ function AppContent() {
   const handleLeaveRoom = () => {
     console.log('ルーム退出:', currentRoom);
     setCurrentRoom(null);
+    setRoomLoading(false);
     setGameStarted(false);
   };
 
@@ -63,6 +77,7 @@ function AppContent() {
       <GameScreen 
         playerName={userName}
         roomId={currentRoom}
+        playerId={playerId}
         onLeaveGame={handleLeaveGame}
       />
     );
@@ -74,7 +89,10 @@ function AppContent() {
       <div className={styles.app}>
         <header className={styles.header}>
           <div className={styles.headerContent}>
-            <h1 className={styles.title}>🎮 Pokeクライアント</h1>
+            <div>
+              <h1 className={styles.title}>🎮 Pokeクライアント</h1>
+              {playerId && <p className={styles.playerId}>プレイヤーID: {playerId}</p>}
+            </div>
           </div>
           
           <div className={styles.connectionStatusHeader}>
@@ -88,6 +106,7 @@ function AppContent() {
             userName={userName}
             onLeaveRoom={handleLeaveRoom}
             onStartGame={handleStartGame}
+            isLoading={roomLoading}
           />
         </main>
       </div>
@@ -99,8 +118,11 @@ function AppContent() {
     <div className={styles.app}>
       <header className={styles.header}>
         <div className={styles.headerContent}>
-          <h1 className={styles.title}>🎮 Pokeクライアント</h1>
-          {userName && <p className={styles.greeting}>こんにちは、{userName}さん！</p>}
+          <div>
+            <h1 className={styles.title}>🎮 Pokeクライアント</h1>
+            {userName && <p className={styles.greeting}>こんにちは、{userName}さん！</p>}
+            {playerId && <p className={styles.playerId}>プレイヤーID: {playerId}</p>}
+          </div>
         </div>
         
         {/* WebSocket接続状態 */}

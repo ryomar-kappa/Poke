@@ -1,4 +1,4 @@
-// 共通型定義
+// 型定義（サーバー内完結）
 import * as WebSocket from 'ws';
 
 export type RoomId = string;
@@ -6,13 +6,76 @@ export type PlayerId = string;
 
 // Room Entity
 export interface Room {
-  id: RoomId;                   // 一意のルーム識別子
-  members: Set<PlayerId>;       // 参加者のプレイヤーIDセット
+  id: RoomId; // 一意のルーム識別子
+  members: Set<PlayerId>; // 参加者のプレイヤーIDセット
 }
 
 // Player拡張
 export interface Player {
-  id: PlayerId;                 // プレイヤー識別子
-  ws: WebSocket;               // WebSocket接続
-  currentRoom?: RoomId;        // 現在参加中のルームID（オプション）
+  id: PlayerId; // プレイヤー識別子
+  ws: WebSocket; // WebSocket接続
+  currentRoom?: RoomId; // 現在参加中のルームID（オプション）
+}
+
+// =================================================================
+// WebSocket通信メッセージ型定義
+// =================================================================
+
+// クライアント → サーバー メッセージ
+export interface ClientToServerMessage {
+  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room';
+  roomId?: RoomId; // join_roomの場合のみ必要
+}
+
+// サーバー → クライアント メッセージ
+export type ServerToClientMessage = 
+  | WelcomeMessage
+  | PongMessage
+  | RoomCreatedMessage
+  | RoomJoinedMessage
+  | PlayerJoinedMessage
+  | RoomsUpdateMessage
+  | ErrorMessage;
+
+// 個別メッセージ型定義
+export interface WelcomeMessage {
+  type: 'welcome';
+  clientId: PlayerId;
+  message: string;
+}
+
+export interface PongMessage {
+  type: 'pong';
+  timestamp: number;
+}
+
+export interface RoomCreatedMessage {
+  type: 'room_created';
+  roomId: RoomId;
+}
+
+export interface RoomJoinedMessage {
+  type: 'room_joined';
+  roomId: RoomId;
+}
+
+export interface PlayerJoinedMessage {
+  type: 'player_joined';
+  myPlayerId: PlayerId;
+  joinedPlayerId: PlayerId;
+  roomId: RoomId;
+  memberCount: number;
+}
+
+export interface RoomsUpdateMessage {
+  type: 'rooms_update';
+  rooms: Array<{
+    id: RoomId;
+    memberCount: number;
+  }>;
+}
+
+export interface ErrorMessage {
+  type: 'error';
+  message: string;
 }

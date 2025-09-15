@@ -1,39 +1,51 @@
-import React, { useReducer, useEffect, useCallback, useRef } from 'react';
-import { WebSocketClient } from '../services/WebSocketClient';
-import { WebSocketContext } from './WebSocketContext';
+import React, { useReducer, useEffect, useCallback, useRef } from "react";
+import { WebSocketClient } from "../services/WebSocketClient";
+import { WebSocketContext } from "./WebSocketContext";
 import type {
   WebSocketState,
   WebSocketConnectionState,
   EventHandlers,
   WebSocketContextValue,
-} from '../types/websocket';
+  Room,
+} from "../types/websocket";
 
 // === Action Types ===
 type WebSocketAction =
-  | { type: 'UPDATE_CONNECTION'; payload: Partial<WebSocketConnectionState> }
-  | { type: 'RESET_STATE' };
+  | { type: "UPDATE_CONNECTION"; payload: Partial<WebSocketConnectionState> }
+  | { type: "UPDATE_ROOMS"; payload: Room[] }
+  | { type: "RESET_STATE" };
 
 // === Initial State ===
 const initialState: WebSocketState = {
   connection: {
-    status: 'disconnected',
+    status: "disconnected",
     clientId: null,
     error: null,
     lastPing: null,
     latency: null,
   },
+  rooms: [],
 };
 
 // === Reducer ===
-function webSocketReducer(state: WebSocketState, action: WebSocketAction): WebSocketState {
+function webSocketReducer(
+  state: WebSocketState,
+  action: WebSocketAction
+): WebSocketState {
   switch (action.type) {
-    case 'UPDATE_CONNECTION':
+    case "UPDATE_CONNECTION":
       return {
         ...state,
         connection: { ...state.connection, ...action.payload },
       };
 
-    case 'RESET_STATE':
+    case "UPDATE_ROOMS":
+      return {
+        ...state,
+        rooms: action.payload,
+      };
+
+    case "RESET_STATE":
       return initialState;
 
     default:
@@ -52,17 +64,23 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   const [state, dispatch] = useReducer(webSocketReducer, initialState);
   const clientRef = useRef<WebSocketClient | null>(null);
   const mountedRef = useRef(true);
+  const roomCreatedCallbackRef = useRef<((roomId: string) => void) | null>(
+    null
+  );
 
   // === Connection Actions ===
   const connect = useCallback(async (): Promise<void> => {
-    if (state.connection.status === 'connected' || state.connection.status === 'connecting') {
+    if (
+      state.connection.status === "connected" ||
+      state.connection.status === "connecting"
+    ) {
       return;
     }
 
     dispatch({
-      type: 'UPDATE_CONNECTION',
+      type: "UPDATE_CONNECTION",
       payload: {
-        status: 'connecting',
+        status: "connecting",
         error: null,
       },
     });
@@ -79,9 +97,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         welcome: (message) => {
           if (!mountedRef.current) return;
           dispatch({
-            type: 'UPDATE_CONNECTION',
+            type: "UPDATE_CONNECTION",
             payload: {
-              status: 'connected',
+              status: "connected",
               clientId: message.clientId,
               error: null,
             },
@@ -92,7 +110,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           if (!mountedRef.current) return;
           const latency = Date.now() - message.timestamp;
           dispatch({
-            type: 'UPDATE_CONNECTION',
+            type: "UPDATE_CONNECTION",
             payload: {
               lastPing: message.timestamp,
               latency,
@@ -102,16 +120,28 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
 
         room_created: (message) => {
           if (!mountedRef.current) return;
-          console.log('Room created:', message.roomId);
-          // ここで必要に応じて状態更新やコールバック実行
+          console.log("Room created:", message.roomId);
+          // コールバック実行
+          if (roomCreatedCallbackRef.current) {
+            roomCreatedCallbackRef.current(message.roomId);
+          }
+        },
+
+        rooms_update: (message) => {
+          if (!mountedRef.current) return;
+          console.log("Rooms updated:", message.rooms);
+          dispatch({
+            type: "UPDATE_ROOMS",
+            payload: message.rooms,
+          });
         },
 
         error: (message) => {
           if (!mountedRef.current) return;
           dispatch({
-            type: 'UPDATE_CONNECTION',
+            type: "UPDATE_CONNECTION",
             payload: {
-              status: 'error',
+              status: "error",
               error: message.message,
             },
           });
@@ -122,19 +152,19 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
       await clientRef.current.connect(handlers);
 
       // Connection opened successfully
-      if (mountedRef.current && state.connection.status !== 'connected') {
+      if (mountedRef.current && state.connection.status !== "connected") {
         // Wait for welcome message, don't change state here
       }
-
     } catch (error) {
       if (!mountedRef.current) return;
-      
-      const errorMessage = error instanceof Error ? error.message : 'Unknown connection error';
-      
+
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown connection error";
+
       dispatch({
-        type: 'UPDATE_CONNECTION',
+        type: "UPDATE_CONNECTION",
         payload: {
-          status: 'error',
+          status: "error",
           error: errorMessage,
         },
       });
@@ -150,9 +180,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     }
 
     dispatch({
-      type: 'UPDATE_CONNECTION',
+      type: "UPDATE_CONNECTION",
       payload: {
-        status: 'disconnected',
+        status: "disconnected",
         clientId: null,
         error: null,
       },
@@ -160,7 +190,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   }, []);
 
   const ping = useCallback((): boolean => {
-    if (!clientRef.current || state.connection.status !== 'connected') {
+    if (!clientRef.current || state.connection.status !== "connected") {
       return false;
     }
 
@@ -168,29 +198,37 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
       clientRef.current.ping();
       return true;
     } catch (error) {
-      console.error('Ping failed:', error);
+      console.error("Ping failed:", error);
       return false;
     }
   }, [state.connection.status]);
 
   const createRoom = useCallback((): void => {
-    if (!clientRef.current || state.connection.status !== 'connected') {
-      console.warn('Cannot create room: WebSocket not connected');
+    if (!clientRef.current || state.connection.status !== "connected") {
+      console.warn("Cannot create room: WebSocket not connected");
       return;
     }
 
     try {
       clientRef.current.createRoom();
     } catch (error) {
-      console.error('Create room failed:', error);
+      console.error("Create room failed:", error);
     }
   }, [state.connection.status]);
 
+  const setRoomCreatedCallback = useCallback(
+    (callback: (roomId: string) => void): void => {
+      roomCreatedCallbackRef.current = callback;
+    },
+    []
+  );
+
   // === Derived State ===
-  const isConnected = state.connection.status === 'connected';
-  const isConnecting = state.connection.status === 'connecting';
-  const hasError = state.connection.status === 'error';
+  const isConnected = state.connection.status === "connected";
+  const isConnecting = state.connection.status === "connecting";
+  const hasError = state.connection.status === "error";
   const connectionState = state.connection.status;
+  const playerId = state.connection.clientId;
 
   // === Cleanup Effect ===
   useEffect(() => {
@@ -208,10 +246,13 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   // === Context Value ===
   const contextValue: WebSocketContextValue = {
     connection: state.connection,
+    rooms: state.rooms,
     connect,
     disconnect,
     ping,
     createRoom,
+    setRoomCreatedCallback,
+    playerId,
     isConnected,
     isConnecting,
     hasError,

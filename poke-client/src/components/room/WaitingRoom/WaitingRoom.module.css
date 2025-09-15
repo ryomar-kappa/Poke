@@ -58,6 +58,24 @@
   color: #333;
 }
 
+.loading {
+  color: #007bff;
+  font-style: italic;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+
 .status {
   text-align: center;
   padding: 20px;
@@ -94,6 +112,15 @@
 
 .startGameButton:active {
   background-color: #1e7e34;
+}
+
+.startGameButton:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+}
+
+.startGameButton:disabled:hover {
+  background-color: #6c757d;
 }
 
 .placeholder {
