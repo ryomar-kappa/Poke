@@ -7,7 +7,7 @@ export type PlayerId = string;
 // Room Entity
 export interface Room {
   id: RoomId; // 一意のルーム識別子
-  members: Set<PlayerId>; // 参加者のプレイヤーIDセット
+  players: Player[]; // 参加者のプレイヤー配列
 }
 
 // Game State
@@ -24,11 +24,18 @@ export interface Game {
   gameState: GameState; // ゲーム状態
 }
 
-// Player拡張
-export interface Player {
+// Player Entity
+export class Player {
   id: PlayerId; // プレイヤー識別子
+  name: string; // プレイヤー名
   ws: WebSocket; // WebSocket接続
   currentRoom?: RoomId; // 現在参加中のルームID（オプション）
+
+  constructor(id: PlayerId, name: string, ws: WebSocket) {
+    this.id = id;
+    this.name = name;
+    this.ws = ws;
+  }
 }
 
 // =================================================================
@@ -39,6 +46,7 @@ export interface Player {
 export interface ClientToServerMessage {
   type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room' | 'start_game';
   roomId?: RoomId; // join_roomの場合のみ必要
+  playerName?: string; // join_room, create_roomの場合に必要
 }
 
 // サーバー → クライアント メッセージ
@@ -77,7 +85,7 @@ export interface RoomJoinedMessage {
 export interface PlayerJoinedMessage {
   type: 'player_joined';
   myPlayerId: PlayerId;
-  joinedPlayerId: PlayerId;
+  joinedPlayer: { id: PlayerId; name: string }; // 参加したプレイヤー情報
   roomId: RoomId;
   memberCount: number;
 }
@@ -93,7 +101,7 @@ export interface RoomsUpdateMessage {
 export interface GameStartedMessage {
   type: 'game_started';
   roomId: RoomId;
-  playerIds: PlayerId[];
+  players: Array<{ id: PlayerId; name: string }>; // プレイヤー情報配列
   gameState: GameState;
 }
 

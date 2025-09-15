@@ -16,7 +16,8 @@ import {
   PlayerJoinedMessage,
   RoomsUpdateMessage,
   GameStartedMessage,
-  ErrorMessage
+  ErrorMessage,
+  Player
 } from './types';
 
 const PORT = process.env.PORT || 8080;
@@ -107,13 +108,13 @@ class PokeServer {
         break;
       }
       case 'create_room':
-        this.handleCreateRoom(ws, playerId);
+        this.handleCreateRoom(ws, playerId, message.playerName);
         break;
       case 'get_rooms':
         this.handleGetRooms(ws);
         break;
       case 'join_room':
-        this.handleJoinRoom(ws, playerId, message.roomId as RoomId);
+        this.handleJoinRoom(ws, playerId, message.roomId as RoomId, message.playerName);
         break;
       case 'leave_room':
         this.handleLeaveRoom(ws, playerId);
@@ -164,10 +165,14 @@ class PokeServer {
   }
 
   // ルーム作成ハンドラー
-  private handleCreateRoom(ws: WebSocket, playerId: PlayerId): void {
+  private handleCreateRoom(ws: WebSocket, playerId: PlayerId, playerName?: string): void {
     const room = this.roomManager.createRoom();
+    
+    // プレイヤーオブジェクトを作成
+    const player = new Player(playerId, playerName || `Player_${playerId}`, ws);
+    
     // 作成者を自動的にルームに参加させる
-    this.roomManager.joinRoom(playerId, room.id);
+    this.roomManager.joinRoom(player, room.id);
     
     const roomCreatedMessage: RoomCreatedMessage = { type: 'room_created', roomId: room.id };
     this.sendMessage(ws, roomCreatedMessage);
@@ -187,15 +192,18 @@ class PokeServer {
   }
 
   // ルーム参加ハンドラー
-  private handleJoinRoom(ws: WebSocket, playerId: PlayerId, roomId: RoomId): void {
-    const success = this.roomManager.joinRoom(playerId, roomId);
+  private handleJoinRoom(ws: WebSocket, playerId: PlayerId, roomId: RoomId, playerName?: string): void {
+    // プレイヤーオブジェクトを作成
+    const player = new Player(playerId, playerName || `Player_${playerId}`, ws);
+    
+    const success = this.roomManager.joinRoom(player, roomId);
     if (success) {
       // 参加者に成功通知
       const roomJoinedMessage: RoomJoinedMessage = { type: 'room_joined', roomId: roomId };
       this.sendMessage(ws, roomJoinedMessage);
       
       // ルーム内の他のプレイヤーに参加通知
-      this.broadcastPlayerJoined(roomId, playerId);
+      this.broadcastPlayerJoined(roomId, player);
       
       // 全プレイヤーにルーム一覧更新通知
       this.broadcastRoomUpdate();
@@ -234,18 +242,18 @@ class PokeServer {
   }
 
   // プレイヤー参加通知（各受信者に個別のメッセージを送信）
-  private broadcastPlayerJoined(roomId: RoomId, joinedPlayerId: PlayerId): void {
-    const roomMembers = this.roomManager.getRoomMembers(roomId);
-    const memberCount = roomMembers.length;
+  private broadcastPlayerJoined(roomId: RoomId, joinedPlayer: Player): void {
+    const roomPlayers = this.roomManager.getRoomPlayers(roomId);
+    const memberCount = roomPlayers.length;
     
-    roomMembers.forEach(memberId => {
-      if (memberId !== joinedPlayerId) {
-        const memberWs = this.playerConnections.get(memberId);
+    roomPlayers.forEach(player => {
+      if (player.id !== joinedPlayer.id) {
+        const memberWs = this.playerConnections.get(player.id);
         if (memberWs) {
           const playerJoinedMessage: PlayerJoinedMessage = {
             type: 'player_joined',
-            myPlayerId: memberId,
-            joinedPlayerId: joinedPlayerId,
+            myPlayerId: player.id,
+            joinedPlayer: { id: joinedPlayer.id, name: joinedPlayer.name },
             roomId: roomId,
             memberCount: memberCount
           };
@@ -284,11 +292,11 @@ class PokeServer {
     }
 
     // ゲーム開始通知をルーム内全員に送信
-    const playerIds = this.roomManager.getRoomMembers(roomId);
+    const roomPlayers = this.roomManager.getRoomPlayers(roomId);
     const gameStartedMessage: GameStartedMessage = {
       type: 'game_started',
       roomId: roomId,
-      playerIds: playerIds,
+      players: roomPlayers.map(p => ({ id: p.id, name: p.name })),
       gameState: gameState
     };
     

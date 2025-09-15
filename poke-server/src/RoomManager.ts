@@ -1,4 +1,4 @@
-import { RoomId, PlayerId, Room, GameState, Game } from './types';
+import { RoomId, PlayerId, Room, GameState, Game, Player } from './types';
 
 /**
  * ルーム管理クラス
@@ -17,27 +17,28 @@ export class RoomManager {
    */
   createRoom(): Room {
     const roomId: RoomId = `room_${this.roomIdCounter++}`;
-    const room = { id: roomId, members: new Set<PlayerId>() };
+    const room = { id: roomId, players: [] };
     this.rooms.set(roomId, room);
     return room;
   }
 
   /**
    * ルーム参加
-   * @param playerId プレイヤーID
+   * @param player プレイヤーオブジェクト
    * @param roomId ルームID
    * @returns 参加成功時true
    */
-  joinRoom(playerId: PlayerId, roomId: RoomId): boolean {
+  joinRoom(player: Player, roomId: RoomId): boolean {
     const room = this.rooms.get(roomId);
     if (!room) return false;
 
     // 現在のルームから退出（1つのルームのみ参加可能）
-    this.leaveCurrentRoom(playerId);
+    this.leaveCurrentRoom(player.id);
 
     // 新しいルームに参加
-    room.members.add(playerId);
-    this.playerRooms.set(playerId, roomId);
+    room.players.push(player);
+    this.playerRooms.set(player.id, roomId);
+    player.currentRoom = roomId;
     return true;
   }
 
@@ -53,11 +54,18 @@ export class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return false;
 
-    room.members.delete(playerId);
+    // プレイヤーをルームから削除
+    const playerIndex = room.players.findIndex(p => p.id === playerId);
+    if (playerIndex !== -1) {
+      const player = room.players[playerIndex];
+      player.currentRoom = undefined;
+      room.players.splice(playerIndex, 1);
+    }
+    
     this.playerRooms.delete(playerId);
 
     // 空のルームを削除
-    if (room.members.size === 0) {
+    if (room.players.length === 0) {
       this.rooms.delete(roomId);
       // ゲームもクリーンアップ
       this.cleanupGame(roomId);
@@ -73,7 +81,7 @@ export class RoomManager {
   getRoomList(): Array<{ id: RoomId; memberCount: number }> {
     return Array.from(this.rooms.values()).map((room) => ({
       id: room.id,
-      memberCount: room.members.size,
+      memberCount: room.players.length,
     }));
   }
 
@@ -88,11 +96,21 @@ export class RoomManager {
   /**
    * ルーム内のプレイヤー一覧を取得
    * @param roomId ルームID
+   * @returns プレイヤー配列
+   */
+  getRoomPlayers(roomId: RoomId): Player[] {
+    const room = this.rooms.get(roomId);
+    return room ? room.players : [];
+  }
+
+  /**
+   * ルーム内のプレイヤーID一覧を取得（互換性のため）
+   * @param roomId ルームID
    * @returns プレイヤーID一覧
    */
   getRoomMembers(roomId: RoomId): PlayerId[] {
     const room = this.rooms.get(roomId);
-    return room ? Array.from(room.members) : [];
+    return room ? room.players.map(p => p.id) : [];
   }
 
   /**
@@ -144,7 +162,7 @@ export class RoomManager {
    */
   startGame(roomId: RoomId): boolean {
     const room = this.rooms.get(roomId);
-    if (!room || room.members.size < 2) {
+    if (!room || room.players.length < 2) {
       return false; // ルームが存在しないか、参加者が2人未満
     }
 
@@ -154,7 +172,7 @@ export class RoomManager {
     }
 
     // プレイヤー順序をランダムに決定
-    const playerOrder = Array.from(room.members).sort(() => Math.random() - 0.5);
+    const playerOrder = room.players.map(p => p.id).sort(() => Math.random() - 0.5);
     
     // ゲームを作成
     const gameId = `game_${this.gameIdCounter++}`;
@@ -233,5 +251,18 @@ export class RoomManager {
    */
   private cleanupGame(roomId: RoomId): void {
     this.games.delete(roomId);
+  }
+
+  /**
+   * プレイヤーをIDで検索
+   * @param playerId プレイヤーID
+   * @returns プレイヤーオブジェクト（存在しない場合undefined）
+   */
+  findPlayer(playerId: PlayerId): Player | undefined {
+    for (const room of this.rooms.values()) {
+      const player = room.players.find(p => p.id === playerId);
+      if (player) return player;
+    }
+    return undefined;
   }
 }
