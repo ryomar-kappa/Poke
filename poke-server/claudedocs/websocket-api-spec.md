@@ -84,6 +84,15 @@ import { ClientToServerMessage, ServerToClientMessage, RoomId, PlayerId } from '
 **説明**: 現在参加中のルームから退出
 **レスポンス**: なし（自動的にルーム一覧が更新される）
 
+### 6. start_game
+```typescript
+{
+  type: 'start_game'
+}
+```
+**説明**: 現在参加中のルームでゲームを開始
+**レスポンス**: 成功時 `game_started`、失敗時 `error`
+
 ## サーバー → クライアント メッセージ
 
 ### 1. welcome
@@ -150,7 +159,17 @@ import { ClientToServerMessage, ServerToClientMessage, RoomId, PlayerId } from '
 - `get_rooms`メッセージへのレスポンス
 - ルームの作成・参加・退出時（全クライアントにブロードキャスト）
 
-### 7. error
+### 7. game_started
+```typescript
+{
+  type: 'game_started',
+  roomId: string,         // ルームID
+  playerIds: string[]     // ゲーム参加者のプレイヤーIDリスト
+}
+```
+**タイミング**: `start_game`成功時（ルーム内全員に送信）
+
+### 8. error
 ```typescript
 {
   type: 'error',

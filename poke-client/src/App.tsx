@@ -14,7 +14,7 @@ function AppContent() {
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [gameStarted, setGameStarted] = useState(false);
   const [roomLoading, setRoomLoading] = useState(false);
-  const { connectionState, connect, createRoom, setRoomCreatedCallback, playerId } = useWebSocketConnection();
+  const { connectionState, connect, createRoom, setRoomCreatedCallback, setRoomJoinedCallback, playerId } = useWebSocketConnection();
 
   // アプリ起動時に自動接続
   useEffect(() => {
@@ -37,6 +37,15 @@ function AppContent() {
       setRoomLoading(false);
     });
   }, [setRoomCreatedCallback]);
+
+  // room_joinedイベントのコールバック設定
+  useEffect(() => {
+    setRoomJoinedCallback((roomId: string) => {
+      console.log('ルーム参加完了:', roomId);
+      setCurrentRoom(roomId);
+      setRoomLoading(false);
+    });
+  }, [setRoomJoinedCallback]);
 
   const handleNameChange = (name: string) => {
     setUserName(name);

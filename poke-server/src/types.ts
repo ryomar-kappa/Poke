@@ -23,7 +23,7 @@ export interface Player {
 
 // クライアント → サーバー メッセージ
 export interface ClientToServerMessage {
-  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room';
+  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room' | 'start_game';
   roomId?: RoomId; // join_roomの場合のみ必要
 }
 
@@ -35,6 +35,7 @@ export type ServerToClientMessage =
   | RoomJoinedMessage
   | PlayerJoinedMessage
   | RoomsUpdateMessage
+  | GameStartedMessage
   | ErrorMessage;
 
 // 個別メッセージ型定義
@@ -73,6 +74,12 @@ export interface RoomsUpdateMessage {
     id: RoomId;
     memberCount: number;
   }>;
+}
+
+export interface GameStartedMessage {
+  type: 'game_started';
+  roomId: RoomId;
+  playerIds: PlayerId[];
 }
 
 export interface ErrorMessage {

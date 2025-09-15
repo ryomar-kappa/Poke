@@ -9,7 +9,9 @@ export interface WebSocketContextValue {
   disconnect: () => void;
   ping: () => boolean;
   createRoom: () => void;
+  joinRoom: (roomId: string) => void;
   setRoomCreatedCallback: (callback: (roomId: string) => void) => void;
+  setRoomJoinedCallback: (callback: (roomId: string) => void) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;

@@ -67,6 +67,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   const roomCreatedCallbackRef = useRef<((roomId: string) => void) | null>(
     null
   );
+  const roomJoinedCallbackRef = useRef<((roomId: string) => void) | null>(
+    null
+  );
 
   // === Connection Actions ===
   const connect = useCallback(async (): Promise<void> => {
@@ -127,6 +130,15 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           }
         },
 
+        room_joined: (message) => {
+          if (!mountedRef.current) return;
+          console.log("Room joined:", message.roomId);
+          // コールバック実行
+          if (roomJoinedCallbackRef.current) {
+            roomJoinedCallbackRef.current(message.roomId);
+          }
+        },
+
         rooms_update: (message) => {
           if (!mountedRef.current) return;
           console.log("Rooms updated:", message.rooms);
@@ -152,9 +164,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
       await clientRef.current.connect(handlers);
 
       // Connection opened successfully
-      if (mountedRef.current && state.connection.status !== "connected") {
-        // Wait for welcome message, don't change state here
-      }
+      // Wait for welcome message to update status to "connected"
     } catch (error) {
       if (!mountedRef.current) return;
 
@@ -216,9 +226,29 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     }
   }, [state.connection.status]);
 
+  const joinRoom = useCallback((roomId: string): void => {
+    if (!clientRef.current || state.connection.status !== "connected") {
+      console.warn("Cannot join room: WebSocket not connected");
+      return;
+    }
+
+    try {
+      clientRef.current.joinRoom(roomId);
+    } catch (error) {
+      console.error("Join room failed:", error);
+    }
+  }, [state.connection.status]);
+
   const setRoomCreatedCallback = useCallback(
     (callback: (roomId: string) => void): void => {
       roomCreatedCallbackRef.current = callback;
+    },
+    []
+  );
+
+  const setRoomJoinedCallback = useCallback(
+    (callback: (roomId: string) => void): void => {
+      roomJoinedCallbackRef.current = callback;
     },
     []
   );
@@ -251,7 +281,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     disconnect,
     ping,
     createRoom,
+    joinRoom,
     setRoomCreatedCallback,
+    setRoomJoinedCallback,
     playerId,
     isConnected,
     isConnecting,

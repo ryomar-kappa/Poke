@@ -65,6 +65,9 @@ export class WebSocketClient {
       case 'room_created':
         this.handlers.room_created?.(message);
         break;
+      case 'room_joined':
+        this.handlers.room_joined?.(message);
+        break;
       case 'rooms_update':
         this.handlers.rooms_update?.(message);
         break;
@@ -107,6 +110,19 @@ export class WebSocketClient {
 
     const message: ClientMessage = {
       type: 'create_room'
+    };
+
+    this.ws.send(JSON.stringify(message));
+  }
+
+  joinRoom(roomId: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    const message: ClientMessage = {
+      type: 'join_room',
+      roomId: roomId
     };
 
     this.ws.send(JSON.stringify(message));

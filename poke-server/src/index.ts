@@ -15,6 +15,7 @@ import {
   RoomJoinedMessage,
   PlayerJoinedMessage,
   RoomsUpdateMessage,
+  GameStartedMessage,
   ErrorMessage
 } from './types';
 
@@ -106,7 +107,7 @@ class PokeServer {
         break;
       }
       case 'create_room':
-        this.handleCreateRoom(ws);
+        this.handleCreateRoom(ws, playerId);
         break;
       case 'get_rooms':
         this.handleGetRooms(ws);
@@ -116,6 +117,9 @@ class PokeServer {
         break;
       case 'leave_room':
         this.handleLeaveRoom(ws, playerId);
+        break;
+      case 'start_game':
+        this.handleStartGame(ws, playerId);
         break;
       default: {
         const errorMessage: ErrorMessage = {
@@ -160,10 +164,18 @@ class PokeServer {
   }
 
   // ルーム作成ハンドラー
-  private handleCreateRoom(ws: WebSocket): void {
+  private handleCreateRoom(ws: WebSocket, playerId: PlayerId): void {
     const room = this.roomManager.createRoom();
+    // 作成者を自動的にルームに参加させる
+    this.roomManager.joinRoom(playerId, room.id);
+    
     const roomCreatedMessage: RoomCreatedMessage = { type: 'room_created', roomId: room.id };
     this.sendMessage(ws, roomCreatedMessage);
+    
+    // 作成者にルーム参加成功通知も送信
+    const roomJoinedMessage: RoomJoinedMessage = { type: 'room_joined', roomId: room.id };
+    this.sendMessage(ws, roomJoinedMessage);
+    
     this.broadcastRoomUpdate();
   }
 
@@ -241,6 +253,31 @@ class PokeServer {
         }
       }
     });
+  }
+
+  // ゲーム開始ハンドラー
+  private handleStartGame(ws: WebSocket, playerId: PlayerId): void {
+    // TODO: ゲーム開始ロジックの実装
+    // - プレイヤーがルームに参加しているかチェック
+    // - ルーム内の他のプレイヤーがいるかチェック
+    // - ゲーム開始の条件を満たしているかチェック
+    
+    const roomId = this.roomManager.getPlayerRoom(playerId);
+    if (!roomId) {
+      const errorMessage: ErrorMessage = { type: 'error', message: 'Not in a room' };
+      this.sendMessage(ws, errorMessage);
+      return;
+    }
+
+    // ゲーム開始通知をルーム内全員に送信
+    const playerIds = this.roomManager.getRoomMembers(roomId);
+    const gameStartedMessage: GameStartedMessage = {
+      type: 'game_started',
+      roomId: roomId,
+      playerIds: playerIds
+    };
+    
+    this.broadcastToRoom(roomId, gameStartedMessage);
   }
 }
 

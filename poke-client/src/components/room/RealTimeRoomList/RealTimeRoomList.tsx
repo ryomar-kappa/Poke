@@ -3,7 +3,7 @@ import styles from './RealTimeRoomList.module.css';
 
 
 export default function RealTimeRoomList() {
-  const { isConnected, rooms } = useWebSocketConnection();
+  const { isConnected, rooms, joinRoom } = useWebSocketConnection();
 
   if (!isConnected) {
     return (
@@ -38,7 +38,10 @@ export default function RealTimeRoomList() {
                     参加者: {room.memberCount}人
                   </div>
                 </div>
-                <button className={styles.joinButton}>
+                <button 
+                  className={styles.joinButton}
+                  onClick={() => joinRoom(room.id)}
+                >
                   参加する
                 </button>
               </div>

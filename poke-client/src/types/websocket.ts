@@ -11,7 +11,16 @@ export interface PingMessage {
   type: 'ping';
 }
 
-export type ClientMessage = PingMessage;
+export interface CreateRoomMessage {
+  type: 'create_room';
+}
+
+export interface JoinRoomMessage {
+  type: 'join_room';
+  roomId: string;
+}
+
+export type ClientMessage = PingMessage | CreateRoomMessage | JoinRoomMessage;
 
 // === 受信イベント ===
 export interface WelcomeMessage {
@@ -27,6 +36,11 @@ export interface PongMessage {
 
 export interface RoomCreatedMessage {
   type: 'room_created';
+  roomId: string;
+}
+
+export interface RoomJoinedMessage {
+  type: 'room_joined';
   roomId: string;
 }
 
@@ -46,6 +60,7 @@ export type ServerMessage =
   | WelcomeMessage
   | PongMessage
   | RoomCreatedMessage
+  | RoomJoinedMessage
   | RoomsUpdateMessage
   | ErrorMessage;
 
@@ -70,6 +85,7 @@ export interface EventHandlers {
   welcome?: MessageHandler<WelcomeMessage>;
   pong?: MessageHandler<PongMessage>;
   room_created?: MessageHandler<RoomCreatedMessage>;
+  room_joined?: MessageHandler<RoomJoinedMessage>;
   rooms_update?: MessageHandler<RoomsUpdateMessage>;
   error?: MessageHandler<ErrorMessage>;
 }
@@ -77,9 +93,15 @@ export interface EventHandlers {
 // === WebSocketContextValue型 ===
 export interface WebSocketContextValue {
   connection: WebSocketConnectionState;
+  rooms: Room[];
   connect: () => Promise<void>;
   disconnect: () => void;
   ping: () => boolean;
+  createRoom: () => void;
+  joinRoom: (roomId: string) => void;
+  setRoomCreatedCallback: (callback: (roomId: string) => void) => void;
+  setRoomJoinedCallback: (callback: (roomId: string) => void) => void;
+  playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;
   hasError: boolean;
