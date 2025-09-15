@@ -115,14 +115,15 @@ export class WebSocketClient {
     this.ws.send(JSON.stringify(message));
   }
 
-  joinRoom(roomId: string): void {
+  joinRoom(roomId: string, playerName?: string): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not connected');
     }
 
     const message: ClientMessage = {
       type: 'join_room',
-      roomId: roomId
+      roomId: roomId,
+      playerName: playerName
     };
 
     this.ws.send(JSON.stringify(message));

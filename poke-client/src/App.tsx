@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import NameInput from "./components/ui/NameInput/NameInput";
 import { WebSocketProvider } from "./contexts/WebSocketProvider";
 import { useWebSocketConnection } from "./hooks/useWebSocketConnection";
@@ -7,6 +7,7 @@ import RealTimeRoomList from "./components/room/RealTimeRoomList/RealTimeRoomLis
 import WaitingRoom from "./components/room/WaitingRoom/WaitingRoom";
 import GameScreen from "./components/game/GameScreen";
 import { useRoomStore } from "./stores/roomStore";
+import { usePlayerStore } from "./stores/playerStore";
 import styles from "./App.module.css";
 
 // メインアプリケーションコンポーネント
@@ -20,36 +21,73 @@ function AppContent() {
     handleLeaveGame: storeHandleLeaveGame,
   } = useRoomStore();
 
+  const {
+    currentPlayer,
+    setPlayerName,
+    getPlayerName,
+    isPlayerNameSet,
+  } = usePlayerStore();
+
   const { connectionState, connect, createRoom, playerId } =
     useWebSocketConnection();
 
-  // アプリ起動時に自動接続
-  useEffect(() => {
-    const autoConnect = async () => {
-      try {
-        await connect();
-      } catch (error) {
-        console.error("Auto-connection failed:", error);
-      }
-    };
+  // 手動接続用の状態
+  const [isStarted, setIsStarted] = useState(false);
 
-    autoConnect();
-  }, [connect]);
+  const handleStart = async () => {
+    try {
+      await connect();
+      setIsStarted(true);
+    } catch (error) {
+      console.error("Connection failed:", error);
+    }
+  };
 
   const handleNameChange = (name: string) => {
     setUserName(name);
+    setPlayerName(name, playerId || undefined);
     console.log("名前が変更されました:", name);
   };
 
   const handleCreateRoom = () => {
-    console.log("ルーム作成開始:", userName);
-    storeHandleCreateRoom(createRoom);
+    const playerName = getPlayerName() || userName;
+    console.log("ルーム作成開始:", playerName);
+    storeHandleCreateRoom(() => createRoom(playerName));
   };
 
   const handleLeaveGame = () => {
     console.log("ゲーム終了:", currentRoom, userName);
     storeHandleLeaveGame();
   };
+
+  // 接続前の初期画面
+  if (!isStarted || connectionState === 'disconnected') {
+    return (
+      <div className={styles.app}>
+        <header className={styles.header}>
+          <div className={styles.headerContent}>
+            <h1 className={styles.title}>🎮 Pokeクライアント</h1>
+          </div>
+        </header>
+
+        <main className={styles.main}>
+          <div className={styles.startScreen}>
+            <h2>ゲームを始めよう！</h2>
+            <button 
+              className={styles.startButton}
+              onClick={handleStart}
+              disabled={connectionState === 'connecting'}
+            >
+              {connectionState === 'connecting' ? '接続中...' : '始める'}
+            </button>
+            {connectionState === 'error' && (
+              <p className={styles.error}>接続に失敗しました。もう一度お試しください。</p>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   // ゲーム開始後はゲーム画面を表示
   if (gameStarted && currentRoom) {
@@ -83,21 +121,21 @@ function AppContent() {
         </header>
 
         <main className={styles.main}>
-          <WaitingRoom userName={userName} />
+          <WaitingRoom userName={getPlayerName() || userName} />
         </main>
       </div>
     );
   }
 
-  // メイン画面
+  // メイン画面（接続後）
   return (
     <div className={styles.app}>
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <div>
             <h1 className={styles.title}>🎮 Pokeクライアント</h1>
-            {userName && (
-              <p className={styles.greeting}>こんにちは、{userName}さん！</p>
+            {(getPlayerName() || userName) && (
+              <p className={styles.greeting}>こんにちは、{getPlayerName() || userName}さん！</p>
             )}
             {playerId && (
               <p className={styles.playerId}>プレイヤーID: {playerId}</p>

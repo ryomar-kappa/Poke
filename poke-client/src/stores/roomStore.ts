@@ -13,6 +13,9 @@ interface RoomState {
   setGameStarted: (started: boolean) => void;
   setRooms: (rooms: Room[]) => void;
   
+  // 計算されたプロパティ
+  getCurrentRoomInfo: () => Room | null;
+  
   // ハンドラー（既存ロジックをそのまま移行）
   handleCreateRoom: (createRoomFn: () => void) => void;
   handleLeaveRoom: () => void;
@@ -24,7 +27,7 @@ interface RoomState {
   handleRoomJoined: (roomId: string) => void;
 }
 
-export const useRoomStore = create<RoomState>((set) => ({
+export const useRoomStore = create<RoomState>((set, get) => ({
   // 初期状態
   currentRoom: null,
   roomLoading: false,
@@ -36,6 +39,13 @@ export const useRoomStore = create<RoomState>((set) => ({
   setRoomLoading: (loading) => set({ roomLoading: loading }),
   setGameStarted: (started) => set({ gameStarted: started }),
   setRooms: (rooms: Room[]) => set({ rooms: rooms }),
+  
+  // 計算されたプロパティ
+  getCurrentRoomInfo: () => {
+    const state = get();
+    if (!state.currentRoom) return null;
+    return state.rooms.find(room => room.id === state.currentRoom) || null;
+  },
   
   // ハンドラー（既存ロジックをそのまま移行）
   handleCreateRoom: (createRoomFn) => {

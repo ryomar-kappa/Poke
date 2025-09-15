@@ -13,10 +13,8 @@ import {
   PongMessage,
   RoomCreatedMessage,
   RoomJoinedMessage,
-  PlayerJoinedMessage,
   RoomsUpdateMessage,
   GameStartedMessage,
-  ErrorMessage,
   Player
 } from './types';
 
@@ -82,10 +80,6 @@ class PokeServer {
         this.broadcastRoomUpdate();
       });
 
-      ws.on('error', (error: Error) => {
-        console.error(`❌ WebSocket error for ${playerId}:`, error);
-      });
-
       // Send welcome message
       const welcomeMessage: WelcomeMessage = {
         type: 'welcome',
@@ -108,13 +102,13 @@ class PokeServer {
         break;
       }
       case 'create_room':
-        this.handleCreateRoom(ws, playerId, message.playerName);
+        this.handleCreateRoom(ws, playerId, message.playerName || '');
         break;
       case 'get_rooms':
         this.handleGetRooms(ws);
         break;
       case 'join_room':
-        this.handleJoinRoom(ws, playerId, message.roomId as RoomId, message.playerName);
+        this.handleJoinRoom(ws, playerId, message.roomId as RoomId, message.playerName || '');
         break;
       case 'leave_room':
         this.handleLeaveRoom(ws, playerId);
@@ -122,20 +116,11 @@ class PokeServer {
       case 'start_game':
         this.handleStartGame(ws, playerId);
         break;
-      default: {
-        const errorMessage: ErrorMessage = {
-          type: 'error',
-          message: `Unknown message type: ${(message as { type?: string }).type}`
-        };
-        this.sendMessage(ws, errorMessage);
-      }
+      default:
+        break;
       }
     } catch (error) {
-      console.error(`❌ Failed to parse message from ${playerId}:`, error);
-      this.sendMessage(ws, {
-        type: 'error',
-        message: 'Invalid JSON format'
-      });
+      console.error(`Failed to parse message from ${playerId}:`, error);
     }
   }
 
@@ -165,11 +150,11 @@ class PokeServer {
   }
 
   // ルーム作成ハンドラー
-  private handleCreateRoom(ws: WebSocket, playerId: PlayerId, playerName?: string): void {
+  private handleCreateRoom(ws: WebSocket, playerId: PlayerId, playerName: string): void {
     const room = this.roomManager.createRoom();
     
     // プレイヤーオブジェクトを作成
-    const player = new Player(playerId, playerName || `Player_${playerId}`, ws);
+    const player = new Player(playerId, playerName, ws);
     
     // 作成者を自動的にルームに参加させる
     this.roomManager.joinRoom(player, room.id);
@@ -177,8 +162,13 @@ class PokeServer {
     const roomCreatedMessage: RoomCreatedMessage = { type: 'room_created', roomId: room.id };
     this.sendMessage(ws, roomCreatedMessage);
     
-    // 作成者にルーム参加成功通知も送信
-    const roomJoinedMessage: RoomJoinedMessage = { type: 'room_joined', roomId: room.id };
+    // 作成者にルーム参加成功通知も送信（作成者のみなのでplayers配列は作成者1人）
+    const players = [{ playerId: playerId, playerName: playerName || 'Unknown' }];
+    const roomJoinedMessage: RoomJoinedMessage = { 
+      type: 'room_joined', 
+      roomId: room.id,
+      players: players
+    };
     this.sendMessage(ws, roomJoinedMessage);
     
     this.broadcastRoomUpdate();
@@ -192,24 +182,23 @@ class PokeServer {
   }
 
   // ルーム参加ハンドラー
-  private handleJoinRoom(ws: WebSocket, playerId: PlayerId, roomId: RoomId, playerName?: string): void {
+  private handleJoinRoom(ws: WebSocket, playerId: PlayerId, roomId: RoomId, playerName: string): void {
     // プレイヤーオブジェクトを作成
-    const player = new Player(playerId, playerName || `Player_${playerId}`, ws);
+    const player = new Player(playerId, playerName, ws);
     
     const success = this.roomManager.joinRoom(player, roomId);
     if (success) {
-      // 参加者に成功通知
-      const roomJoinedMessage: RoomJoinedMessage = { type: 'room_joined', roomId: roomId };
+      // ルーム内の全プレイヤー情報を取得
+      const roomPlayers = this.roomManager.getRoomPlayers(roomId);
+      const players = roomPlayers.map(p => ({ playerId: p.id, playerName: p.name }));
+      
+      const roomJoinedMessage: RoomJoinedMessage = { 
+        type: 'room_joined', 
+        roomId: roomId,
+        players: players
+      };
       this.sendMessage(ws, roomJoinedMessage);
-      
-      // ルーム内の他のプレイヤーに参加通知
-      this.broadcastPlayerJoined(roomId, player);
-      
-      // 全プレイヤーにルーム一覧更新通知
       this.broadcastRoomUpdate();
-    } else {
-      const errorMessage: ErrorMessage = { type: 'error', message: 'Room not found' };
-      this.sendMessage(ws, errorMessage);
     }
   }
 
@@ -241,57 +230,19 @@ class PokeServer {
     });
   }
 
-  // プレイヤー参加通知（各受信者に個別のメッセージを送信）
-  private broadcastPlayerJoined(roomId: RoomId, joinedPlayer: Player): void {
-    const roomPlayers = this.roomManager.getRoomPlayers(roomId);
-    const memberCount = roomPlayers.length;
-    
-    roomPlayers.forEach(player => {
-      if (player.id !== joinedPlayer.id) {
-        const memberWs = this.playerConnections.get(player.id);
-        if (memberWs) {
-          const playerJoinedMessage: PlayerJoinedMessage = {
-            type: 'player_joined',
-            myPlayerId: player.id,
-            joinedPlayer: { id: joinedPlayer.id, name: joinedPlayer.name },
-            roomId: roomId,
-            memberCount: memberCount
-          };
-          this.sendMessage(memberWs, playerJoinedMessage);
-        }
-      }
-    });
-  }
+
 
   // ゲーム開始ハンドラー
   private handleStartGame(ws: WebSocket, playerId: PlayerId): void {
     const roomId = this.roomManager.getPlayerRoom(playerId);
-    if (!roomId) {
-      const errorMessage: ErrorMessage = { type: 'error', message: 'Not in a room' };
-      this.sendMessage(ws, errorMessage);
-      return;
-    }
+    if (!roomId) return;
 
-    // ゲーム開始処理
     const success = this.roomManager.startGame(roomId);
-    if (!success) {
-      const errorMessage: ErrorMessage = { 
-        type: 'error', 
-        message: 'Cannot start game. Need at least 2 players.' 
-      };
-      this.sendMessage(ws, errorMessage);
-      return;
-    }
+    if (!success) return;
 
-    // ゲーム状態を取得
     const gameState = this.roomManager.getGameState(roomId);
-    if (!gameState) {
-      const errorMessage: ErrorMessage = { type: 'error', message: 'Failed to initialize game state' };
-      this.sendMessage(ws, errorMessage);
-      return;
-    }
+    if (!gameState) return;
 
-    // ゲーム開始通知をルーム内全員に送信
     const roomPlayers = this.roomManager.getRoomPlayers(roomId);
     const gameStartedMessage: GameStartedMessage = {
       type: 'game_started',

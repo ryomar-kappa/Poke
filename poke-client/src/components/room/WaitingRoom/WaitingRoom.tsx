@@ -10,8 +10,11 @@ export default function WaitingRoom({ userName }: WaitingRoomProps) {
     currentRoom, 
     roomLoading, 
     handleStartGame, 
-    handleLeaveRoom 
+    handleLeaveRoom,
+    getCurrentRoomInfo
   } = useRoomStore();
+
+  const currentRoomInfo = getCurrentRoomInfo();
 
   const onStartGame = () => {
     handleStartGame();
@@ -48,7 +51,35 @@ export default function WaitingRoom({ userName }: WaitingRoomProps) {
           <span className={styles.label}>あなたの名前:</span>
           <span className={styles.value}>{userName}</span>
         </div>
+        {currentRoomInfo && (
+          <div className={styles.memberCount}>
+            <span className={styles.label}>参加者数:</span>
+            <span className={styles.value}>{currentRoomInfo.memberCount}人</span>
+          </div>
+        )}
       </div>
+
+      {/* プレイヤーリストセクション */}
+      {currentRoomInfo && currentRoomInfo.players && currentRoomInfo.players.length > 0 && (
+        <div className={styles.playersSection}>
+          <h3 className={styles.playersTitle}>参加プレイヤー</h3>
+          <div className={styles.playersList}>
+            {currentRoomInfo.players
+              .filter(player => player && player.playerId && player.playerName)
+              .map((player, index) => (
+              <div key={player.playerId} className={styles.playerCard}>
+                <div className={styles.playerAvatar}>
+                  {index + 1}
+                </div>
+                <div className={styles.playerInfo}>
+                  <div className={styles.playerName}>{player.playerName}</div>
+                  <div className={styles.playerId}>ID: {player.playerId}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       
       <div className={styles.status}>
         <p>

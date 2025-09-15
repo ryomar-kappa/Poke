@@ -1,9 +1,16 @@
 // WebSocket イベント型定義（基本のみ）
 
+// === Player型定義 ===
+export interface Player {
+  playerId: string;
+  playerName: string;
+}
+
 // === Room型定義 ===
 export interface Room {
   id: string;
   memberCount: number;
+  players: Player[];
 }
 
 // === 送信イベント ===
@@ -13,11 +20,13 @@ export interface PingMessage {
 
 export interface CreateRoomMessage {
   type: 'create_room';
+  playerName?: string;
 }
 
 export interface JoinRoomMessage {
   type: 'join_room';
   roomId: string;
+  playerName?: string;
 }
 
 export type ClientMessage = PingMessage | CreateRoomMessage | JoinRoomMessage;
@@ -42,12 +51,14 @@ export interface RoomCreatedMessage {
 export interface RoomJoinedMessage {
   type: 'room_joined';
   roomId: string;
+  players: Player[]; // ルーム内の全プレイヤー
 }
 
 export interface RoomsUpdateMessage {
   type: 'rooms_update';
   rooms: Room[];
 }
+
 
 export interface ErrorMessage {
   type: 'error';
@@ -95,8 +106,8 @@ export interface WebSocketContextValue {
   connect: () => Promise<void>;
   disconnect: () => void;
   ping: () => boolean;
-  createRoom: () => void;
-  joinRoom: (roomId: string) => void;
+  createRoom: (playerName?: string) => void;
+  joinRoom: (roomId: string, playerName?: string) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;

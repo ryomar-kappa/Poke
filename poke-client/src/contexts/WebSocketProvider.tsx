@@ -8,6 +8,7 @@ import type {
   WebSocketContextValue,
 } from "../types/websocket";
 import { useRoomStore } from "../stores/roomStore";
+import { usePlayerStore } from "../stores/playerStore";
 
 // === Action Types ===
 type WebSocketAction =
@@ -93,6 +94,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
               error: null,
             },
           });
+          
+          // プレイヤーIDを更新
+          usePlayerStore.getState().updatePlayerId(message.clientId);
         },
 
         pong: (message) => {
@@ -117,10 +121,25 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
 
         room_joined: (message) => {
           if (!mountedRef.current) return;
-          console.log("Room joined:", message.roomId);
+          console.log("Room joined:", message.roomId, "with players:", message.players);
           
-          // roomStoreを直接更新
+          // roomStoreを直接更新（プレイヤー情報も更新）
           useRoomStore.getState().handleRoomJoined(message.roomId);
+          
+          // ルーム一覧のプレイヤー情報も更新
+          const currentRooms = useRoomStore.getState().rooms;
+          const updatedRooms = currentRooms.map(room => {
+            if (room.id === message.roomId) {
+              return {
+                ...room,
+                players: message.players.map(p => ({ playerId: p.playerId, playerName: p.playerName })),
+                memberCount: message.players.length
+              };
+            }
+            return room;
+          });
+          
+          useRoomStore.getState().setRooms(updatedRooms);
         },
 
         rooms_update: (message) => {
@@ -130,6 +149,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           // roomStoreを直接更新
           useRoomStore.getState().setRooms(message.rooms);
         },
+
 
         error: (message) => {
           if (!mountedRef.current) return;
@@ -196,31 +216,41 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     }
   }, [state.connection.status]);
 
-  const createRoom = useCallback((): void => {
+  const createRoom = useCallback((playerName?: string): void => {
     if (!clientRef.current || state.connection.status !== "connected") {
       console.warn("Cannot create room: WebSocket not connected");
       return;
     }
 
     try {
-      clientRef.current.createRoom();
+      // プレイヤー名が提供された場合はストアに保存
+      if (playerName) {
+        usePlayerStore.getState().setPlayerName(playerName, state.connection.clientId || undefined);
+      }
+      
+      clientRef.current.createRoom(playerName);
     } catch (error) {
       console.error("Create room failed:", error);
     }
-  }, [state.connection.status]);
+  }, [state.connection.status, state.connection.clientId]);
 
-  const joinRoom = useCallback((roomId: string): void => {
+  const joinRoom = useCallback((roomId: string, playerName?: string): void => {
     if (!clientRef.current || state.connection.status !== "connected") {
       console.warn("Cannot join room: WebSocket not connected");
       return;
     }
 
     try {
-      clientRef.current.joinRoom(roomId);
+      // プレイヤー名が提供された場合はストアに保存
+      if (playerName) {
+        usePlayerStore.getState().setPlayerName(playerName, state.connection.clientId || undefined);
+      }
+      
+      clientRef.current.joinRoom(roomId, playerName);
     } catch (error) {
       console.error("Join room failed:", error);
     }
-  }, [state.connection.status]);
+  }, [state.connection.status, state.connection.clientId]);
 
 
 
@@ -241,6 +271,9 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         clientRef.current.close();
         clientRef.current = null;
       }
+      
+      // プレイヤー情報をクリア
+      usePlayerStore.getState().clearCurrentPlayer();
     };
   }, []);
 

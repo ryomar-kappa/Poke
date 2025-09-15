@@ -4,6 +4,12 @@ import * as WebSocket from 'ws';
 export type RoomId = string;
 export type PlayerId = string;
 
+// Card Entity
+export interface Card {
+  name: string; // カード名
+  imagePath: string; // 画像パス
+}
+
 // Room Entity
 export interface Room {
   id: RoomId; // 一意のルーム識別子
@@ -15,6 +21,7 @@ export interface GameState {
   isGameActive: boolean; // ゲームが開始されているかどうか
   currentTurnPlayerId: PlayerId; // 現在のターンのプレイヤーID
   playerOrder: PlayerId[]; // プレイヤーの順番
+  hands: { [playerId: PlayerId]: Card[] }; // 各プレイヤーの手札
 }
 
 // Game Entity
@@ -55,7 +62,6 @@ export type ServerToClientMessage =
   | PongMessage
   | RoomCreatedMessage
   | RoomJoinedMessage
-  | PlayerJoinedMessage
   | RoomsUpdateMessage
   | GameStartedMessage
   | ErrorMessage;
@@ -80,21 +86,17 @@ export interface RoomCreatedMessage {
 export interface RoomJoinedMessage {
   type: 'room_joined';
   roomId: RoomId;
+  players: Array<{ playerId: PlayerId; playerName: string }>; // ルーム内の全プレイヤー
 }
 
-export interface PlayerJoinedMessage {
-  type: 'player_joined';
-  myPlayerId: PlayerId;
-  joinedPlayer: { id: PlayerId; name: string }; // 参加したプレイヤー情報
-  roomId: RoomId;
-  memberCount: number;
-}
+
 
 export interface RoomsUpdateMessage {
   type: 'rooms_update';
   rooms: Array<{
     id: RoomId;
     memberCount: number;
+    players: Array<{ id: PlayerId; name: string }>; // プレイヤー配列を追加
   }>;
 }
 

@@ -78,10 +78,11 @@ export class RoomManager {
    * ルーム一覧取得
    * @returns ルーム一覧（IDとメンバー数）
    */
-  getRoomList(): Array<{ id: RoomId; memberCount: number }> {
+  getRoomList(): Array<{ id: RoomId; memberCount: number; players: Array<{ id: PlayerId; name: string }> }> {
     return Array.from(this.rooms.values()).map((room) => ({
       id: room.id,
       memberCount: room.players.length,
+      players: room.players.map(player => ({ id: player.id, name: player.name })),
     }));
   }
 
@@ -182,7 +183,8 @@ export class RoomManager {
       gameState: {
         isGameActive: true,
         currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
-        playerOrder: playerOrder
+        playerOrder: playerOrder,
+        hands: {} // 初期状態では空の手札
       }
     };
 
