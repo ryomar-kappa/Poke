@@ -1,5 +1,6 @@
 import React from 'react';
 import BattleField from './BattleField';
+import HandArea from './HandArea';
 import styles from './GameScreen.module.css';
 
 interface GameScreenProps {
@@ -52,6 +53,9 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, playerId, o
             パス
           </button>
         </div>
+
+        {/* 手札エリア */}
+        <HandArea playerName={playerName} />
       </main>
 
       <footer className={styles.footer}>

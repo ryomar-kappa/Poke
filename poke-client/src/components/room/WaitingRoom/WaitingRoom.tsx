@@ -1,14 +1,26 @@
 import styles from './WaitingRoom.module.css';
+import { useRoomStore } from '../../../stores/roomStore';
 
 interface WaitingRoomProps {
-  roomId: string;
   userName: string;
-  onLeaveRoom: () => void;
-  onStartGame?: () => void;
-  isLoading?: boolean;
 }
 
-export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame, isLoading }: WaitingRoomProps) {
+export default function WaitingRoom({ userName }: WaitingRoomProps) {
+  const { 
+    currentRoom, 
+    roomLoading, 
+    handleStartGame, 
+    handleLeaveRoom 
+  } = useRoomStore();
+
+  const onStartGame = () => {
+    handleStartGame();
+  };
+
+  const onLeaveRoom = () => {
+    handleLeaveRoom();
+  };
+
   return (
     <div className={styles.waitingRoom}>
       <div className={styles.header}>
@@ -25,10 +37,10 @@ export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame
         <div className={styles.roomId}>
           <span className={styles.label}>ルームID:</span>
           <span className={styles.value}>
-            {isLoading ? (
+            {roomLoading ? (
               <span className={styles.loading}>作成中...</span>
             ) : (
-              roomId
+              currentRoom
             )}
           </span>
         </div>
@@ -40,7 +52,7 @@ export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame
       
       <div className={styles.status}>
         <p>
-          {isLoading ? 'ルームを作成しています...' : '他のプレイヤーの参加を待っています...'}
+          {roomLoading ? 'ルームを作成しています...' : '他のプレイヤーの参加を待っています...'}
         </p>
       </div>
       
@@ -48,7 +60,7 @@ export default function WaitingRoom({ roomId, userName, onLeaveRoom, onStartGame
         <button 
           className={styles.startGameButton}
           onClick={onStartGame}
-          disabled={isLoading}
+          disabled={roomLoading}
         >
           🎮 ゲーム開始
         </button>

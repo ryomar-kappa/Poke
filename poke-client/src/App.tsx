@@ -6,15 +6,26 @@ import ConnectionStatus from './components/ui/ConnectionStatus/ConnectionStatus'
 import RealTimeRoomList from './components/room/RealTimeRoomList/RealTimeRoomList';
 import WaitingRoom from './components/room/WaitingRoom/WaitingRoom';
 import GameScreen from './components/game/GameScreen';
+import { useRoomStore } from './stores/roomStore';
+import { useRoomWebSocket } from './hooks/useRoomWebSocket';
 import styles from './App.module.css';
 
 // メインアプリケーションコンポーネント
 function AppContent() {
   const [userName, setUserName] = useState('');
-  const [currentRoom, setCurrentRoom] = useState<string | null>(null);
-  const [gameStarted, setGameStarted] = useState(false);
-  const [roomLoading, setRoomLoading] = useState(false);
-  const { connectionState, connect, createRoom, setRoomCreatedCallback, setRoomJoinedCallback, playerId } = useWebSocketConnection();
+  
+  // roomStore使用（既存stateを削除）
+  const {
+    currentRoom,
+    gameStarted,
+    handleCreateRoom: storeHandleCreateRoom,
+    handleLeaveGame: storeHandleLeaveGame
+  } = useRoomStore();
+  
+  // WebSocketコールバック処理を専用フックに移行
+  useRoomWebSocket();
+  
+  const { connectionState, connect, createRoom, playerId } = useWebSocketConnection();
 
   // アプリ起動時に自動接続
   useEffect(() => {
@@ -29,24 +40,6 @@ function AppContent() {
     autoConnect();
   }, [connect]);
 
-  // room_createdイベントのコールバック設定
-  useEffect(() => {
-    setRoomCreatedCallback((roomId: string) => {
-      console.log('ルーム作成完了:', roomId);
-      setCurrentRoom(roomId);
-      setRoomLoading(false);
-    });
-  }, [setRoomCreatedCallback]);
-
-  // room_joinedイベントのコールバック設定
-  useEffect(() => {
-    setRoomJoinedCallback((roomId: string) => {
-      console.log('ルーム参加完了:', roomId);
-      setCurrentRoom(roomId);
-      setRoomLoading(false);
-    });
-  }, [setRoomJoinedCallback]);
-
   const handleNameChange = (name: string) => {
     setUserName(name);
     console.log('名前が変更されました:', name);
@@ -54,29 +47,14 @@ function AppContent() {
 
   const handleCreateRoom = () => {
     console.log('ルーム作成開始:', userName);
-    // ローディング状態を開始し、待機画面に遷移
-    setRoomLoading(true);
-    setCurrentRoom('loading');
-    // WebSocket経由でサーバーにルーム作成リクエストを送信
-    createRoom();
-    // ルームIDはサーバーから room_created イベントで通知される
+    storeHandleCreateRoom(createRoom);
   };
 
-  const handleLeaveRoom = () => {
-    console.log('ルーム退出:', currentRoom);
-    setCurrentRoom(null);
-    setRoomLoading(false);
-    setGameStarted(false);
-  };
 
-  const handleStartGame = () => {
-    console.log('ゲーム開始:', currentRoom, userName);
-    setGameStarted(true);
-  };
 
   const handleLeaveGame = () => {
     console.log('ゲーム終了:', currentRoom, userName);
-    setGameStarted(false);
+    storeHandleLeaveGame();
   };
 
 
@@ -110,13 +88,7 @@ function AppContent() {
         </header>
 
         <main className={styles.main}>
-          <WaitingRoom 
-            roomId={currentRoom}
-            userName={userName}
-            onLeaveRoom={handleLeaveRoom}
-            onStartGame={handleStartGame}
-            isLoading={roomLoading}
-          />
+          <WaitingRoom userName={userName} />
         </main>
       </div>
     );
