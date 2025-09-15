@@ -4,12 +4,15 @@ import { WebSocketProvider } from './contexts/WebSocketProvider';
 import { useWebSocketConnection } from './hooks/useWebSocketConnection';
 import ConnectionStatus from './components/ui/ConnectionStatus/ConnectionStatus';
 import RealTimeRoomList from './components/room/RealTimeRoomList/RealTimeRoomList';
+import WaitingRoom from './components/room/WaitingRoom/WaitingRoom';
+import GameScreen from './components/game/GameScreen';
 import styles from './App.module.css';
 
 // メインアプリケーションコンポーネント
 function AppContent() {
   const [userName, setUserName] = useState('');
-  const [showRooms, setShowRooms] = useState(false);
+  const [currentRoom, setCurrentRoom] = useState<string | null>(null);
+  const [gameStarted, setGameStarted] = useState(false);
   const { connectionState, connect } = useWebSocketConnection();
 
   // アプリ起動時に自動接続
@@ -30,11 +33,67 @@ function AppContent() {
     console.log('名前が変更されました:', name);
   };
 
-
-  const toggleRoomsView = () => {
-    setShowRooms(!showRooms);
+  const handleCreateRoom = () => {
+    const roomId = `room_${Date.now()}`;
+    console.log('ルーム作成:', userName, roomId);
+    setCurrentRoom(roomId);
   };
 
+  const handleLeaveRoom = () => {
+    console.log('ルーム退出:', currentRoom);
+    setCurrentRoom(null);
+    setGameStarted(false);
+  };
+
+  const handleStartGame = () => {
+    console.log('ゲーム開始:', currentRoom, userName);
+    setGameStarted(true);
+  };
+
+  const handleLeaveGame = () => {
+    console.log('ゲーム終了:', currentRoom, userName);
+    setGameStarted(false);
+  };
+
+
+  // ゲーム開始後はゲーム画面を表示
+  if (gameStarted && currentRoom) {
+    return (
+      <GameScreen 
+        playerName={userName}
+        roomId={currentRoom}
+        onLeaveGame={handleLeaveGame}
+      />
+    );
+  }
+
+  // ルーム内にいる場合は待機画面を表示
+  if (currentRoom) {
+    return (
+      <div className={styles.app}>
+        <header className={styles.header}>
+          <div className={styles.headerContent}>
+            <h1 className={styles.title}>🎮 Pokeクライアント</h1>
+          </div>
+          
+          <div className={styles.connectionStatusHeader}>
+            <ConnectionStatus showDetails={true} />
+          </div>
+        </header>
+
+        <main className={styles.main}>
+          <WaitingRoom 
+            roomId={currentRoom}
+            userName={userName}
+            onLeaveRoom={handleLeaveRoom}
+            onStartGame={handleStartGame}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // メイン画面
   return (
     <div className={styles.app}>
       <header className={styles.header}>
@@ -61,24 +120,23 @@ function AppContent() {
         <div className={styles.roomSection}>
           <div className={styles.roomControls}>
             <button 
-              className={styles.toggleRoomsButton}
-              onClick={toggleRoomsView}
+              className={styles.createRoomButton}
+              onClick={handleCreateRoom}
+              disabled={!userName.trim() || connectionState !== 'connected'}
             >
-              {showRooms ? 'ルーム一覧を非表示' : 'ルーム一覧を表示'}
+              新しいルームを作成
             </button>
           </div>
-
-          {showRooms && (
-            <div className={styles.roomListWrapper}>
-              {connectionState === 'connected' ? (
-                <RealTimeRoomList />
-              ) : (
-                <div className={styles.websocketWarning}>
-                  ⚠️ リアルタイム機能を使用するにはWebSocket接続が必要です
-                </div>
-              )}
-            </div>
-          )}
+          
+          <div className={styles.roomListWrapper}>
+            {connectionState === 'connected' ? (
+              <RealTimeRoomList />
+            ) : (
+              <div className={styles.websocketWarning}>
+                ⚠️ リアルタイム機能を使用するにはWebSocket接続が必要です
+              </div>
+            )}
+          </div>
         </div>
       </main>
     </div>

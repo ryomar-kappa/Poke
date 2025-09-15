@@ -1,0 +1,108 @@
+.waitingRoom {
+  padding: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.title {
+  margin: 0;
+  color: #333;
+  font-size: 24px;
+}
+
+.leaveButton {
+  padding: 8px 16px;
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.leaveButton:hover {
+  background-color: #c82333;
+}
+
+.roomInfo {
+  background-color: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.roomInfo > div {
+  margin-bottom: 10px;
+}
+
+.roomInfo > div:last-child {
+  margin-bottom: 0;
+}
+
+.label {
+  font-weight: bold;
+  margin-right: 10px;
+  color: #555;
+}
+
+.value {
+  color: #333;
+}
+
+.status {
+  text-align: center;
+  padding: 20px;
+  background-color: #fff3cd;
+  border: 1px solid #ffeaa7;
+  border-radius: 4px;
+  margin-bottom: 20px;
+}
+
+.status p {
+  margin: 0;
+  color: #856404;
+}
+
+.gameControls {
+  text-align: center;
+  margin: 30px 0;
+}
+
+.startGameButton {
+  padding: 15px 30px;
+  background-color: #28a745;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 18px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.startGameButton:hover {
+  background-color: #218838;
+}
+
+.startGameButton:active {
+  background-color: #1e7e34;
+}
+
+.placeholder {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+}
+
+.placeholder p {
+  margin: 0;
+  font-size: 18px;
+}
