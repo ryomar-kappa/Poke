@@ -34,7 +34,7 @@ function AppContent() {
     try {
       await connect();
       setIsStarted(true);
-    } catch (error) {
+    } catch {
       // Connection failed
     }
   };

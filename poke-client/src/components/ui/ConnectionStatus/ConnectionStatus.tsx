@@ -45,7 +45,7 @@ export default function ConnectionStatus({
   const handleConnect = async () => {
     try {
       await connect();
-    } catch (error) {
+    } catch {
       // Connection failed
     }
   };

@@ -32,12 +32,12 @@ export class WebSocketClient {
           try {
             const message: ServerMessage = JSON.parse(event.data);
             this.handleMessage(message);
-          } catch (error) {
+          } catch {
             // Failed to parse WebSocket message
           }
         };
 
-        this.ws.onerror = (error) => {
+        this.ws.onerror = () => {
           reject(new Error('WebSocket connection failed'));
         };
 

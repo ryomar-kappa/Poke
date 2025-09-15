@@ -276,7 +276,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     try {
       clientRef.current.ping();
       return true;
-    } catch (error) {
+    } catch {
       return false;
     }
   }, [state.connection.status]);
@@ -296,7 +296,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         }
 
         clientRef.current.createRoom(playerName);
-      } catch (error) {
+      } catch {
         // Create room failed
       }
     },
@@ -318,7 +318,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         }
 
         clientRef.current.joinRoom(roomId, playerName);
-      } catch (error) {
+      } catch {
         // Join room failed
       }
     },
@@ -332,7 +332,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
 
     try {
       clientRef.current.startGame(roomId);
-    } catch (error) {
+    } catch {
       // Start game failed
     }
   }, [state.connection.status]);

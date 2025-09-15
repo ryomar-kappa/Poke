@@ -37,7 +37,7 @@ interface GameStoreState {
 // === Game Store Implementation ===
 export const useGameStore = create<GameStoreState>()(
   devtools(
-    (set, get) => ({
+    (set) => ({
       // === State ===
       currentGameState: null,
       currentRoomId: null,
