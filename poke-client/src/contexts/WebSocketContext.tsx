@@ -7,6 +7,7 @@ export interface WebSocketContextValue {
   connect: () => Promise<void>;
   disconnect: () => void;
   ping: () => boolean;
+  createRoom: () => void;
   isConnected: boolean;
   isConnecting: boolean;
   hasError: boolean;

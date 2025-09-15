@@ -100,6 +100,12 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           });
         },
 
+        room_created: (message) => {
+          if (!mountedRef.current) return;
+          console.log('Room created:', message.roomId);
+          // ここで必要に応じて状態更新やコールバック実行
+        },
+
         error: (message) => {
           if (!mountedRef.current) return;
           dispatch({
@@ -167,6 +173,19 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     }
   }, [state.connection.status]);
 
+  const createRoom = useCallback((): void => {
+    if (!clientRef.current || state.connection.status !== 'connected') {
+      console.warn('Cannot create room: WebSocket not connected');
+      return;
+    }
+
+    try {
+      clientRef.current.createRoom();
+    } catch (error) {
+      console.error('Create room failed:', error);
+    }
+  }, [state.connection.status]);
+
   // === Derived State ===
   const isConnected = state.connection.status === 'connected';
   const isConnecting = state.connection.status === 'connecting';
@@ -192,6 +211,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     connect,
     disconnect,
     ping,
+    createRoom,
     isConnected,
     isConnecting,
     hasError,

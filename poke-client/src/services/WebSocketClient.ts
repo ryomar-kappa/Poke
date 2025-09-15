@@ -62,6 +62,9 @@ export class WebSocketClient {
       case 'pong':
         this.handlers.pong?.(message);
         break;
+      case 'room_created':
+        this.handlers.room_created?.(message);
+        break;
       case 'error':
         this.handlers.error?.(message);
         break;
@@ -89,6 +92,18 @@ export class WebSocketClient {
 
     const message: ClientMessage = {
       type: 'ping'
+    };
+
+    this.ws.send(JSON.stringify(message));
+  }
+
+  createRoom(): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    const message: ClientMessage = {
+      type: 'create_room'
     };
 
     this.ws.send(JSON.stringify(message));

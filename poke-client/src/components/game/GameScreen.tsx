@@ -1,4 +1,5 @@
 import React from 'react';
+import BattleField from './BattleField';
 import styles from './GameScreen.module.css';
 
 interface GameScreenProps {
@@ -27,11 +28,18 @@ const GameScreen: React.FC<GameScreenProps> = ({ playerName, roomId, onLeaveGame
 
       <main className={styles.gameArea}>
         <div className={styles.gameBoard}>
-          <div className={styles.placeholder}>
-            ゲーム画面
-            <br />
-            準備中...
+          {/* 相手陣 */}
+          <BattleField type="opponent" />
+
+          {/* ゲーム中央エリア */}
+          <div className={styles.centerArea}>
+            <div className={styles.gameInfo}>
+              ターン情報・その他
+            </div>
           </div>
+
+          {/* 自陣 */}
+          <BattleField type="player" playerName={playerName} />
         </div>
 
         <div className={styles.gameControls}>

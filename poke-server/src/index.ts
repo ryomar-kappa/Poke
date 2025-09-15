@@ -3,6 +3,8 @@ import { createServer } from 'http';
 import express from 'express';
 import cors from 'cors';
 import { swaggerSpec, swaggerUi, swaggerOptions } from './swagger';
+import { RoomManager } from './RoomManager';
+import { RoomId, PlayerId } from './types';
 
 const PORT = process.env.PORT || 8080;
 
@@ -10,6 +12,8 @@ class PokeServer {
   private wss: WebSocket.Server;
   private server: import('http').Server;
   private app: express.Application;
+  private roomManager: RoomManager = new RoomManager();
+  private playerConnections: Map<PlayerId, WebSocket> = new Map();
 
   constructor(port: number) {
     // Express アプリケーション設定
@@ -46,44 +50,57 @@ class PokeServer {
 
   private setupWebSocketHandlers(): void {
     this.wss.on('connection', (ws: WebSocket) => {
-      const clientId = this.generateClientId();
-      console.log(`🔌 Client connected: ${clientId}`);
+      const playerId = this.generateClientId() as PlayerId;
+      console.log(`🔌 Player connected: ${playerId}`);
+      
+      // プレイヤー接続を登録
+      this.playerConnections.set(playerId, ws);
       
       ws.on('message', (data: WebSocket.Data) => {
-        this.handleMessage(ws, clientId, data);
+        this.handleMessage(ws, playerId, data);
       });
 
       ws.on('close', (code: number) => {
-        console.log(`🔌 Client disconnected: ${clientId} (${code})`);
+        console.log(`🔌 Player disconnected: ${playerId} (${code})`);
+        // ルームからの退出とクリーンアップ
+        this.roomManager.handlePlayerDisconnect(playerId);
+        this.playerConnections.delete(playerId);
+        this.broadcastRoomUpdate();
       });
 
       ws.on('error', (error: Error) => {
-        console.error(`❌ WebSocket error for ${clientId}:`, error);
+        console.error(`❌ WebSocket error for ${playerId}:`, error);
       });
 
       // Send welcome message
       this.sendMessage(ws, {
         type: 'welcome',
-        clientId: clientId,
+        clientId: playerId,
         message: 'Connected to Poke Server'
       });
     });
   }
 
-  private handleMessage(ws: WebSocket, clientId: string, data: WebSocket.Data): void {
+  private handleMessage(ws: WebSocket, playerId: PlayerId, data: WebSocket.Data): void {
     try {
       const message = JSON.parse(data.toString());
-      console.log(`📨 Message from ${clientId}:`, message);
+      console.log(`📨 Message from ${playerId}:`, message);
 
       switch (message.type) {
-      case 'poke':
-        this.handlePoke(ws, clientId, message);
-        break;
       case 'ping':
         this.sendMessage(ws, { type: 'pong', timestamp: Date.now() });
         break;
-      case 'broadcast':
-        this.broadcast(message.payload, clientId);
+      case 'create_room':
+        this.handleCreateRoom(ws);
+        break;
+      case 'get_rooms':
+        this.handleGetRooms(ws);
+        break;
+      case 'join_room':
+        this.handleJoinRoom(ws, playerId, message.roomId as RoomId);
+        break;
+      case 'leave_room':
+        this.handleLeaveRoom(ws, playerId);
         break;
       default:
         this.sendMessage(ws, {
@@ -92,7 +109,7 @@ class PokeServer {
         });
       }
     } catch (error) {
-      console.error(`❌ Failed to parse message from ${clientId}:`, error);
+      console.error(`❌ Failed to parse message from ${playerId}:`, error);
       this.sendMessage(ws, {
         type: 'error',
         message: 'Invalid JSON format'
@@ -100,31 +117,10 @@ class PokeServer {
     }
   }
 
-  private handlePoke(ws: WebSocket, clientId: string, message: { type: string; target?: string; message?: string }): void {
-    const response = {
-      type: 'poke_response',
-      from: clientId,
-      target: message.target || 'server',
-      message: message.message || 'poke!',
-      timestamp: Date.now()
-    };
-
-    if (message.target === 'all') {
-      this.broadcast(response, clientId);
-    } else {
-      this.sendMessage(ws, response);
-    }
-  }
-
-  private broadcast(message: Record<string, unknown>, excludeClientId?: string): void {
+  private broadcast(message: Record<string, unknown>): void {
     this.wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
-        this.sendMessage(client as WebSocket, {
-          ...message,
-          type: 'broadcast',
-          from: excludeClientId,
-          timestamp: Date.now()
-        });
+        this.sendMessage(client as WebSocket, message);
       }
     });
   }
@@ -144,6 +140,68 @@ class PokeServer {
       connectedClients: this.wss.clients.size,
       serverUptime: process.uptime()
     };
+  }
+
+  // ルーム作成ハンドラー
+  private handleCreateRoom(ws: WebSocket): void {
+    const room = this.roomManager.createRoom();
+    this.sendMessage(ws, { type: 'room_created', roomId: room.id });
+    this.broadcastRoomUpdate();
+  }
+
+  // ルーム一覧取得ハンドラー
+  private handleGetRooms(ws: WebSocket): void {
+    const rooms = this.roomManager.getRoomList();
+    this.sendMessage(ws, { type: 'rooms_update', rooms });
+  }
+
+  // ルーム参加ハンドラー
+  private handleJoinRoom(ws: WebSocket, playerId: PlayerId, roomId: RoomId): void {
+    const success = this.roomManager.joinRoom(playerId, roomId);
+    if (success) {
+      // 参加者に成功通知
+      this.sendMessage(ws, { type: 'room_joined', roomId: roomId });
+      
+      // ルーム内の他のプレイヤーに参加通知
+      this.broadcastToRoom(roomId, {
+        type: 'player_joined',
+        playerId: playerId,
+        roomId: roomId,
+        memberCount: this.roomManager.getRoomMembers(roomId).length
+      }, playerId);
+      
+      // 全プレイヤーにルーム一覧更新通知
+      this.broadcastRoomUpdate();
+    } else {
+      this.sendMessage(ws, { type: 'error', message: 'Room not found' });
+    }
+  }
+
+  // ルーム退出ハンドラー
+  private handleLeaveRoom(ws: WebSocket, playerId: PlayerId): void {
+    const success = this.roomManager.leaveRoom(playerId);
+    if (success) {
+      this.broadcastRoomUpdate();
+    }
+  }
+
+  // ルーム一覧更新をブロードキャスト
+  private broadcastRoomUpdate(): void {
+    const rooms = this.roomManager.getRoomList();
+    this.broadcast({ type: 'rooms_update', rooms });
+  }
+
+  // ルーム内のプレイヤーにブロードキャスト
+  private broadcastToRoom(roomId: RoomId, message: Record<string, unknown>, excludePlayerId?: PlayerId): void {
+    const roomMembers = this.roomManager.getRoomMembers(roomId);
+    roomMembers.forEach(memberId => {
+      if (memberId !== excludePlayerId) {
+        const memberWs = this.playerConnections.get(memberId);
+        if (memberWs) {
+          this.sendMessage(memberWs, message);
+        }
+      }
+    });
   }
 }
 

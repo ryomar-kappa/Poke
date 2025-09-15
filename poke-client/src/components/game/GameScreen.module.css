@@ -61,19 +61,31 @@
 .gameBoard {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   border: 2px solid var(--border-color);
   border-radius: 8px;
   background-color: var(--card-background);
-  min-height: 400px;
+  min-height: 500px;
+  gap: 1rem;
+  padding: 1rem;
 }
 
-.placeholder {
-  text-align: center;
-  font-size: 1.2rem;
+/* 中央エリア */
+.centerArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  margin: 0.5rem 0;
+}
+
+.gameInfo {
+  font-size: 0.9rem;
   color: var(--text-muted);
-  line-height: 1.6;
+  text-align: center;
 }
 
 .gameControls {
@@ -121,12 +133,23 @@
     text-align: center;
   }
 
+  .headerLeft {
+    align-items: center;
+    text-align: center;
+  }
+
   .playerInfo {
     justify-content: center;
   }
 
   .gameArea {
     padding: 1rem;
+  }
+
+  .gameBoard {
+    min-height: 400px;
+    gap: 0.5rem;
+    padding: 0.5rem;
   }
 
   .gameControls {
@@ -136,5 +159,13 @@
 
   .actionButton {
     width: 200px;
+  }
+
+  .centerArea {
+    min-height: 40px;
+  }
+
+  .gameInfo {
+    font-size: 0.8rem;
   }
 }

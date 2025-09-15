@@ -1,0 +1,48 @@
+.battleField {
+  flex: 1;
+  border-radius: 8px;
+  padding: 1rem;
+  color: white;
+  border: 2px solid;
+}
+
+/* 相手陣 */
+.opponentField {
+  background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+  border-color: #ff4757;
+}
+
+/* 自陣 */
+.playerField {
+  background: linear-gradient(135deg, #4ecdc4, #6bcf7f);
+  border-color: #2ed573;
+}
+
+.fieldHeader {
+  margin-bottom: 1rem;
+}
+
+.fieldTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.fieldContent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 1rem;
+  min-height: 140px;
+}
+
+@media (max-width: 768px) {
+  .fieldContent {
+    padding: 0.5rem;
+    min-height: 100px;
+  }
+}

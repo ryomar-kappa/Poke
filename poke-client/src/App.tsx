@@ -13,7 +13,7 @@ function AppContent() {
   const [userName, setUserName] = useState('');
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [gameStarted, setGameStarted] = useState(false);
-  const { connectionState, connect } = useWebSocketConnection();
+  const { connectionState, connect, createRoom } = useWebSocketConnection();
 
   // アプリ起動時に自動接続
   useEffect(() => {
@@ -34,9 +34,10 @@ function AppContent() {
   };
 
   const handleCreateRoom = () => {
-    const roomId = `room_${Date.now()}`;
-    console.log('ルーム作成:', userName, roomId);
-    setCurrentRoom(roomId);
+    console.log('ルーム作成開始:', userName);
+    // WebSocket経由でサーバーにルーム作成リクエストを送信
+    createRoom();
+    // ルームIDはサーバーから room_created イベントで通知される
   };
 
   const handleLeaveRoom = () => {
