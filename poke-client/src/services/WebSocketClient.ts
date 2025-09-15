@@ -1,92 +1,191 @@
 import type {
-  WebSocketMessage,
-  OutgoingEvents,
-  IncomingEvents,
-  ConnectionState,
+  ClientMessage,
+  ServerMessage,
   EventHandlers,
-  EventHandler
+  MessageHandler,
+  WebSocketConnectionState,
 } from '../types/websocket';
 
-interface WebSocketClientConfig {
+export interface WebSocketClientOptions {
   url: string;
-  reconnectAttempts?: number;
-  reconnectDelay?: number;
+  reconnectInterval?: number;
+  maxReconnectAttempts?: number;
   pingInterval?: number;
   connectionTimeout?: number;
 }
 
 export class WebSocketClient {
   private ws: WebSocket | null = null;
-  private config: Required<WebSocketClientConfig>;
-  private eventHandlers: Map<keyof IncomingEvents, Set<EventHandler<any>>> = new Map();
-  private connectionState: ConnectionState = 'disconnected';
-  private reconnectCount = 0;
-  private pingTimer: number | null = null;
-  private connectionTimer: number | null = null;
-  private reconnectTimer: number | null = null;
+  private url: string;
+  private reconnectInterval: number;
+  private maxReconnectAttempts: number;
+  private pingInterval: number;
+  private connectionTimeout: number;
+  
+  private reconnectAttempts = 0;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private pingTimer: NodeJS.Timeout | null = null;
+  private connectionTimer: NodeJS.Timeout | null = null;
+  
+  private eventHandlers: Map<string, Set<MessageHandler<any>>> = new Map();
+  private connectionStateListeners: Set<(state: WebSocketConnectionState) => void> = new Set();
+  
+  private connectionState: WebSocketConnectionState = {
+    status: 'disconnected',
+    clientId: null,
+    error: null,
+    lastPing: null,
+    latency: null,
+  };
 
-  constructor(config: WebSocketClientConfig) {
-    this.config = {
-      reconnectAttempts: 5,
-      reconnectDelay: 3000,
-      pingInterval: 30000,
-      connectionTimeout: 10000,
-      ...config
-    };
+  constructor(options: WebSocketClientOptions) {
+    this.url = options.url;
+    this.reconnectInterval = options.reconnectInterval || 3000;
+    this.maxReconnectAttempts = options.maxReconnectAttempts || 5;
+    this.pingInterval = options.pingInterval || 30000;
+    this.connectionTimeout = options.connectionTimeout || 10000;
   }
 
-  // 接続開始
+  // === 接続管理 ===
+  
   connect(): Promise<void> {
     return new Promise((resolve, reject) => {
-      if (this.connectionState === 'connected' || this.connectionState === 'connecting') {
+      if (this.ws?.readyState === WebSocket.OPEN) {
         resolve();
         return;
       }
 
-      this.setConnectionState('connecting');
-      this.clearTimers();
-
+      this.updateConnectionState({ status: 'connecting' });
+      
       try {
-        this.ws = new WebSocket(this.config.url);
-        this.setupEventListeners(resolve, reject);
-        this.startConnectionTimeout();
+        this.ws = new WebSocket(this.url);
+        
+        // 接続タイムアウト
+        this.connectionTimer = setTimeout(() => {
+          if (this.ws?.readyState !== WebSocket.OPEN) {
+            this.ws?.close();
+            this.updateConnectionState({ 
+              status: 'error', 
+              error: 'Connection timeout' 
+            });
+            reject(new Error('Connection timeout'));
+          }
+        }, this.connectionTimeout);
+
+        this.ws.onopen = () => {
+          this.clearConnectionTimer();
+          this.updateConnectionState({ status: 'connected', error: null });
+          this.reconnectAttempts = 0;
+          this.startPing();
+          resolve();
+        };
+
+        this.ws.onmessage = (event) => {
+          this.handleMessage(event.data);
+        };
+
+        this.ws.onclose = (event) => {
+          this.clearTimers();
+          this.updateConnectionState({ status: 'disconnected' });
+          
+          if (!event.wasClean && this.reconnectAttempts < this.maxReconnectAttempts) {
+            this.scheduleReconnect();
+          }
+        };
+
+        this.ws.onerror = (error) => {
+          this.clearConnectionTimer();
+          this.updateConnectionState({ 
+            status: 'error', 
+            error: 'WebSocket error occurred' 
+          });
+          reject(new Error('WebSocket connection failed'));
+        };
+        
       } catch (error) {
-        this.setConnectionState('error');
+        this.updateConnectionState({ 
+          status: 'error', 
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        });
         reject(error);
       }
     });
   }
 
-  // 接続切断
   disconnect(): void {
     this.clearTimers();
-    this.reconnectCount = 0;
+    this.reconnectAttempts = this.maxReconnectAttempts; // 再接続を停止
     
     if (this.ws) {
       this.ws.close(1000, 'Client disconnect');
       this.ws = null;
     }
     
-    this.setConnectionState('disconnected');
+    this.updateConnectionState({ 
+      status: 'disconnected', 
+      clientId: null,
+      error: null 
+    });
   }
 
-  // メッセージ送信（型安全）
-  send<K extends keyof OutgoingEvents>(
-    type: K,
-    data?: OutgoingEvents[K]
-  ): boolean {
-    if (!this.isConnected()) {
-      console.warn(`WebSocket not connected. Cannot send message: ${type}`);
+  private scheduleReconnect(): void {
+    if (this.reconnectTimer) return;
+    
+    this.reconnectAttempts++;
+    const delay = Math.min(
+      this.reconnectInterval * Math.pow(2, this.reconnectAttempts - 1),
+      30000
+    );
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect().catch(() => {
+        // エラーは onclose で処理される
+      });
+    }, delay);
+  }
+
+  // === メッセージ処理 ===
+  
+  private handleMessage(data: string): void {
+    try {
+      const message: ServerMessage = JSON.parse(data);
+      
+      // 特別な処理
+      switch (message.type) {
+        case 'welcome':
+          this.updateConnectionState({ clientId: message.clientId });
+          break;
+        case 'pong':
+          this.handlePong(message.timestamp);
+          break;
+      }
+      
+      // イベントハンドラーを呼び出し
+      this.emitEvent(message.type, message);
+      
+    } catch (error) {
+      console.error('Failed to parse WebSocket message:', error);
+    }
+  }
+
+  private handlePong(serverTimestamp: number): void {
+    if (this.connectionState.lastPing) {
+      const latency = Date.now() - this.connectionState.lastPing;
+      this.updateConnectionState({ latency });
+    }
+  }
+
+  // === メッセージ送信 ===
+  
+  send(message: ClientMessage): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) {
+      console.warn('WebSocket is not connected');
       return false;
     }
 
     try {
-      const message: WebSocketMessage = {
-        type,
-        ...(data !== undefined && { data })
-      };
-      
-      this.ws!.send(JSON.stringify(message));
+      this.ws.send(JSON.stringify(message));
       return true;
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -94,11 +193,55 @@ export class WebSocketClient {
     }
   }
 
-  // イベントリスナー登録
-  on<K extends keyof IncomingEvents>(
-    event: K,
-    handler: EventHandler<K>
+  // 便利メソッド
+  ping(): boolean {
+    const timestamp = Date.now();
+    this.updateConnectionState({ lastPing: timestamp });
+    return this.send({ type: 'ping' });
+  }
+
+  createRoom(roomId: string, roomName?: string, maxMembers?: number): boolean {
+    return this.send({
+      type: 'create_room',
+      roomId,
+      roomName,
+      maxMembers,
+    });
+  }
+
+  joinRoom(roomId: string): boolean {
+    return this.send({
+      type: 'join_room',
+      roomId,
+    });
+  }
+
+  leaveRoom(): boolean {
+    return this.send({ type: 'leave_room' });
+  }
+
+  sendRoomMessage(message: string): boolean {
+    return this.send({
+      type: 'room_message',
+      message,
+    });
+  }
+
+  broadcast(message: string, data?: any): boolean {
+    return this.send({
+      type: 'broadcast',
+      payload: { message, data },
+    });
+  }
+
+  // === イベントリスナー管理 ===
+  
+  on<T extends keyof EventHandlers>(
+    event: T, 
+    handler: EventHandlers[T]
   ): () => void {
+    if (!handler) return () => {};
+    
     if (!this.eventHandlers.has(event)) {
       this.eventHandlers.set(event, new Set());
     }
@@ -117,102 +260,40 @@ export class WebSocketClient {
     };
   }
 
-  // 複数イベントリスナー登録
-  onMultiple(handlers: EventHandlers): () => void {
-    const cleanupFunctions: (() => void)[] = [];
+  onMultiple(handlers: Partial<EventHandlers>): () => void {
+    const cleanups: Array<() => void> = [];
     
     Object.entries(handlers).forEach(([event, handler]) => {
       if (handler) {
-        const cleanup = this.on(event as keyof IncomingEvents, handler);
-        cleanupFunctions.push(cleanup);
+        cleanups.push(this.on(event as keyof EventHandlers, handler));
       }
     });
     
     return () => {
-      cleanupFunctions.forEach(cleanup => cleanup());
+      cleanups.forEach(cleanup => cleanup());
     };
   }
 
-  // 接続状態取得
-  getConnectionState(): ConnectionState {
-    return this.connectionState;
-  }
-
-  // 接続確認
-  isConnected(): boolean {
-    return this.connectionState === 'connected' && this.ws?.readyState === WebSocket.OPEN;
-  }
-
-  // Ping送信
-  ping(): void {
-    if (this.isConnected()) {
-      this.send('ping');
+  off<T extends keyof EventHandlers>(event: T, handler?: EventHandlers[T]): void {
+    const handlers = this.eventHandlers.get(event);
+    if (!handlers) return;
+    
+    if (handler) {
+      handlers.delete(handler);
+      if (handlers.size === 0) {
+        this.eventHandlers.delete(event);
+      }
+    } else {
+      this.eventHandlers.delete(event);
     }
   }
 
-  // プライベートメソッド
-  private setupEventListeners(resolve: () => void, reject: (error: any) => void): void {
-    if (!this.ws) return;
-
-    this.ws.onopen = () => {
-      this.clearTimers();
-      this.setConnectionState('connected');
-      this.reconnectCount = 0;
-      this.startPingInterval();
-      resolve();
-    };
-
-    this.ws.onclose = (event) => {
-      this.clearTimers();
-      
-      if (event.code === 1000) {
-        // 正常終了
-        this.setConnectionState('disconnected');
-      } else {
-        // 異常終了 - 再接続を試行
-        this.setConnectionState('error');
-        this.attemptReconnect();
-      }
-    };
-
-    this.ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-      this.setConnectionState('error');
-      
-      if (this.connectionState === 'connecting') {
-        reject(error);
-      }
-    };
-
-    this.ws.onmessage = (event) => {
-      this.handleMessage(event.data);
-    };
-  }
-
-  private handleMessage(rawData: string): void {
-    try {
-      const message: WebSocketMessage = JSON.parse(rawData);
-      
-      if (!message.type) {
-        console.warn('Received message without type:', message);
-        return;
-      }
-
-      this.emitEvent(message.type as keyof IncomingEvents, message.data);
-    } catch (error) {
-      console.error('Failed to parse WebSocket message:', error, rawData);
-    }
-  }
-
-  private emitEvent<K extends keyof IncomingEvents>(
-    event: K,
-    data: IncomingEvents[K]
-  ): void {
+  private emitEvent(event: string, message: ServerMessage): void {
     const handlers = this.eventHandlers.get(event);
     if (handlers) {
       handlers.forEach(handler => {
         try {
-          handler(data);
+          handler(message);
         } catch (error) {
           console.error(`Error in event handler for ${event}:`, error);
         }
@@ -220,63 +301,78 @@ export class WebSocketClient {
     }
   }
 
-  private setConnectionState(state: ConnectionState): void {
-    if (this.connectionState !== state) {
-      const previousState = this.connectionState;
-      this.connectionState = state;
-      
-      // 接続状態変更のログ出力
-      console.log(`Connection state changed from ${previousState} to ${state}`);
-    }
-  }
-
-  private attemptReconnect(): void {
-    if (this.reconnectCount >= this.config.reconnectAttempts) {
-      console.error('Max reconnection attempts reached');
-      return;
-    }
-
-    this.reconnectCount++;
-    const delay = this.config.reconnectDelay * Math.pow(1.5, this.reconnectCount - 1);
+  // === 接続状態管理 ===
+  
+  onConnectionStateChange(listener: (state: WebSocketConnectionState) => void): () => void {
+    this.connectionStateListeners.add(listener);
     
-    console.log(`Attempting reconnect ${this.reconnectCount}/${this.config.reconnectAttempts} in ${delay}ms`);
+    // 現在の状態を即座に通知
+    listener(this.connectionState);
     
-    this.reconnectTimer = window.setTimeout(() => {
-      this.connect().catch(error => {
-        console.error('Reconnection failed:', error);
-      });
-    }, delay);
+    return () => {
+      this.connectionStateListeners.delete(listener);
+    };
   }
 
-  private startPingInterval(): void {
-    this.pingTimer = window.setInterval(() => {
-      this.ping();
-    }, this.config.pingInterval);
-  }
-
-  private startConnectionTimeout(): void {
-    this.connectionTimer = window.setTimeout(() => {
-      if (this.connectionState === 'connecting') {
-        this.ws?.close();
-        this.setConnectionState('error');
+  private updateConnectionState(updates: Partial<WebSocketConnectionState>): void {
+    this.connectionState = { ...this.connectionState, ...updates };
+    
+    this.connectionStateListeners.forEach(listener => {
+      try {
+        listener(this.connectionState);
+      } catch (error) {
+        console.error('Error in connection state listener:', error);
       }
-    }, this.config.connectionTimeout);
+    });
+  }
+
+  getConnectionState(): WebSocketConnectionState {
+    return { ...this.connectionState };
+  }
+
+  // === プライベートメソッド ===
+  
+  private startPing(): void {
+    this.pingTimer = setInterval(() => {
+      this.ping();
+    }, this.pingInterval);
   }
 
   private clearTimers(): void {
-    if (this.pingTimer) {
-      clearInterval(this.pingTimer);
-      this.pingTimer = null;
-    }
-    
-    if (this.connectionTimer) {
-      clearTimeout(this.connectionTimer);
-      this.connectionTimer = null;
-    }
+    this.clearConnectionTimer();
     
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  private clearConnectionTimer(): void {
+    if (this.connectionTimer) {
+      clearTimeout(this.connectionTimer);
+      this.connectionTimer = null;
+    }
+  }
+
+  // === デバッグ用 ===
+  
+  getDebugInfo(): object {
+    return {
+      url: this.url,
+      readyState: this.ws?.readyState,
+      reconnectAttempts: this.reconnectAttempts,
+      connectionState: this.connectionState,
+      activeHandlers: Object.fromEntries(
+        Array.from(this.eventHandlers.entries()).map(([key, handlers]) => [
+          key, 
+          handlers.size
+        ])
+      ),
+    };
   }
 }

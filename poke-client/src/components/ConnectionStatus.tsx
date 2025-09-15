@@ -1,5 +1,5 @@
+import React from 'react';
 import { useWebSocketConnection } from '../contexts/WebSocketContext';
-import type { ConnectionState } from '../types/websocket';
 
 interface ConnectionStatusProps {
   showDetails?: boolean;
@@ -10,55 +10,43 @@ export default function ConnectionStatus({
   showDetails = false, 
   className = '' 
 }: ConnectionStatusProps) {
-  const { connectionState, connect, disconnect, error } = useWebSocketConnection();
+  const { connection, connect, disconnect, ping, isConnected, isConnecting, hasError } = useWebSocketConnection();
 
-  const getStatusInfo = (state: ConnectionState) => {
-    switch (state) {
-      case 'connected':
-        return {
-          text: '接続済み',
-          color: 'text-green-600',
-          bgColor: 'bg-green-100',
-          icon: '🟢'
-        };
-      case 'connecting':
-        return {
-          text: '接続中...',
-          color: 'text-yellow-600',
-          bgColor: 'bg-yellow-100',
-          icon: '🟡'
-        };
-      case 'disconnected':
-        return {
-          text: '未接続',
-          color: 'text-gray-600',
-          bgColor: 'bg-gray-100',
-          icon: '⚫'
-        };
-      case 'error':
-        return {
-          text: 'エラー',
-          color: 'text-red-600',
-          bgColor: 'bg-red-100',
-          icon: '🔴'
-        };
-      default:
-        return {
-          text: '不明',
-          color: 'text-gray-600',
-          bgColor: 'bg-gray-100',
-          icon: '❓'
-        };
+  const getStatusColor = () => {
+    switch (connection.status) {
+      case 'connected': return '#4CAF50';
+      case 'connecting': return '#FF9800';
+      case 'error': return '#F44336';
+      case 'disconnected': return '#757575';
+      default: return '#757575';
     }
   };
 
-  const statusInfo = getStatusInfo(connectionState);
+  const getStatusIcon = () => {
+    switch (connection.status) {
+      case 'connected': return '🟢';
+      case 'connecting': return '🟡';
+      case 'error': return '🔴';
+      case 'disconnected': return '⚫';
+      default: return '⚫';
+    }
+  };
+
+  const getStatusText = () => {
+    switch (connection.status) {
+      case 'connected': return '接続済み';
+      case 'connecting': return '接続中...';
+      case 'error': return 'エラー';
+      case 'disconnected': return '切断済み';
+      default: return '不明';
+    }
+  };
 
   const handleConnect = async () => {
     try {
       await connect();
     } catch (error) {
-      console.error('Manual connection failed:', error);
+      console.error('Connection failed:', error);
     }
   };
 
@@ -66,136 +54,193 @@ export default function ConnectionStatus({
     disconnect();
   };
 
+  const handlePing = () => {
+    ping();
+  };
+
   return (
     <div className={`connection-status ${className}`}>
-      <div className={`status-indicator ${statusInfo.bgColor} ${statusInfo.color}`}>
-        <span className="status-icon">{statusInfo.icon}</span>
-        <span className="status-text">{statusInfo.text}</span>
+      <div className="status-indicator">
+        <span className="status-icon">{getStatusIcon()}</span>
+        <span 
+          className="status-text" 
+          style={{ color: getStatusColor() }}
+        >
+          {getStatusText()}
+        </span>
       </div>
 
       {showDetails && (
-        <div className="status-details">
-          {error && (
-            <div className="error-message">
-              <span className="error-icon">⚠️</span>
-              <span>{error}</span>
+        <div className="connection-details">
+          {connection.clientId && (
+            <div className="detail-item">
+              <span className="detail-label">クライアントID:</span>
+              <span className="detail-value">{connection.clientId.slice(0, 8)}...</span>
             </div>
           )}
           
-          <div className="status-actions">
-            {connectionState === 'disconnected' || connectionState === 'error' ? (
-              <button 
-                className="connect-button"
-                onClick={handleConnect}
-                disabled={connectionState === 'connecting'}
-              >
-                接続
-              </button>
-            ) : (
-              <button 
-                className="disconnect-button"
-                onClick={handleDisconnect}
-                disabled={connectionState === 'connecting'}
-              >
-                切断
-              </button>
-            )}
-          </div>
+          {connection.latency && (
+            <div className="detail-item">
+              <span className="detail-label">レイテンシ:</span>
+              <span className="detail-value">{connection.latency}ms</span>
+            </div>
+          )}
+
+          {connection.error && (
+            <div className="detail-item error">
+              <span className="detail-label">エラー:</span>
+              <span className="detail-value">{connection.error}</span>
+            </div>
+          )}
         </div>
       )}
 
+      <div className="connection-controls">
+        {!isConnected && !isConnecting && (
+          <button 
+            onClick={handleConnect}
+            className="connect-button"
+            disabled={isConnecting}
+          >
+            接続
+          </button>
+        )}
+
+        {isConnected && (
+          <>
+            <button 
+              onClick={handlePing}
+              className="ping-button"
+            >
+              Ping
+            </button>
+            <button 
+              onClick={handleDisconnect}
+              className="disconnect-button"
+            >
+              切断
+            </button>
+          </>
+        )}
+      </div>
+
       <style jsx>{`
         .connection-status {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
+          padding: 16px;
+          border: 1px solid #e0e0e0;
+          border-radius: 8px;
+          background: white;
+          margin-bottom: 16px;
         }
 
         .status-indicator {
           display: flex;
           align-items: center;
           gap: 8px;
-          padding: 8px 12px;
-          border-radius: 6px;
-          font-size: 14px;
-          font-weight: 500;
+          margin-bottom: 12px;
         }
 
         .status-icon {
-          font-size: 12px;
+          font-size: 16px;
         }
 
-        .status-details {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
+        .status-text {
+          font-weight: 600;
+          font-size: 16px;
         }
 
-        .error-message {
-          display: flex;
-          align-items: center;
-          gap: 8px;
+        .connection-details {
+          margin-bottom: 12px;
           padding: 8px;
-          background-color: #fef2f2;
-          border: 1px solid #fecaca;
+          background: #f8f9fa;
           border-radius: 4px;
-          color: #dc2626;
-          font-size: 12px;
-        }
-
-        .error-icon {
           font-size: 14px;
         }
 
-        .status-actions {
+        .detail-item {
+          display: flex;
+          justify-content: space-between;
+          margin-bottom: 4px;
+        }
+
+        .detail-item:last-child {
+          margin-bottom: 0;
+        }
+
+        .detail-label {
+          color: #666;
+        }
+
+        .detail-value {
+          color: #333;
+          font-family: monospace;
+        }
+
+        .detail-item.error .detail-value {
+          color: #F44336;
+        }
+
+        .connection-controls {
           display: flex;
           gap: 8px;
         }
 
-        .connect-button,
-        .disconnect-button {
+        .connect-button, .disconnect-button, .ping-button {
           padding: 6px 12px;
           border: none;
           border-radius: 4px;
-          font-size: 12px;
-          font-weight: 500;
+          font-size: 14px;
+          font-weight: 600;
           cursor: pointer;
-          transition: background-color 0.2s;
+          transition: background-color 0.2s ease;
         }
 
         .connect-button {
-          background-color: #10b981;
+          background-color: #4CAF50;
           color: white;
         }
 
         .connect-button:hover:not(:disabled) {
-          background-color: #059669;
+          background-color: #45a049;
         }
 
-        .disconnect-button {
-          background-color: #ef4444;
-          color: white;
-        }
-
-        .disconnect-button:hover:not(:disabled) {
-          background-color: #dc2626;
-        }
-
-        .connect-button:disabled,
-        .disconnect-button:disabled {
-          opacity: 0.5;
+        .connect-button:disabled {
+          background-color: #cccccc;
           cursor: not-allowed;
         }
 
-        /* Utility classes */
-        .text-green-600 { color: #059669; }
-        .text-yellow-600 { color: #d97706; }
-        .text-gray-600 { color: #4b5563; }
-        .text-red-600 { color: #dc2626; }
-        .bg-green-100 { background-color: #dcfce7; }
-        .bg-yellow-100 { background-color: #fef3c7; }
-        .bg-gray-100 { background-color: #f3f4f6; }
-        .bg-red-100 { background-color: #fef2f2; }
+        .disconnect-button {
+          background-color: #F44336;
+          color: white;
+        }
+
+        .disconnect-button:hover {
+          background-color: #da190b;
+        }
+
+        .ping-button {
+          background-color: #2196F3;
+          color: white;
+        }
+
+        .ping-button:hover {
+          background-color: #1976D2;
+        }
+
+        /* レスポンシブデザイン */
+        @media (max-width: 600px) {
+          .connection-status {
+            padding: 12px;
+          }
+
+          .connection-controls {
+            flex-direction: column;
+          }
+
+          .connect-button, .disconnect-button, .ping-button {
+            width: 100%;
+          }
+        }
       `}</style>
     </div>
   );

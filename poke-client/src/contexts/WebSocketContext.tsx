@@ -1,198 +1,281 @@
-import { createContext, useContext, useEffect, useReducer, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
 import { WebSocketClient } from '../services/WebSocketClient';
-import type { WebSocketState, ConnectionState, IncomingEvents } from '../types/websocket';
+import type {
+  WebSocketState,
+  WebSocketConnectionState,
+  RoomInfo,
+  RoomBroadcastMessage,
+  BroadcastReceiveMessage,
+  ServerMessage,
+  EventHandlers,
+} from '../types/websocket';
 
-// Context状態の型
-interface WebSocketContextValue extends WebSocketState {
-  client: WebSocketClient | null;
-  connect: () => Promise<void>;
-  disconnect: () => void;
-  sendMessage: WebSocketClient['send'];
-  ping: () => void;
-}
-
-// Contextの初期値
-const initialState: WebSocketState = {
-  connectionState: 'disconnected',
-  clientId: null,
-  currentRoom: null,
-  error: null,
-  lastPing: null
-};
-
-// Action types
+// === Action Types ===
 type WebSocketAction =
-  | { type: 'SET_CONNECTION_STATE'; payload: ConnectionState }
-  | { type: 'SET_CLIENT_ID'; payload: string }
-  | { type: 'SET_CURRENT_ROOM'; payload: WebSocketState['currentRoom'] }
-  | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'SET_LAST_PING'; payload: number }
+  | { type: 'UPDATE_CONNECTION'; payload: Partial<WebSocketConnectionState> }
+  | { type: 'SET_CURRENT_ROOM'; payload: RoomInfo | null }
+  | { type: 'UPDATE_ROOM_INFO'; payload: Partial<RoomInfo> }
+  | { type: 'ADD_ROOM_MESSAGE'; payload: RoomBroadcastMessage }
+  | { type: 'ADD_BROADCAST_MESSAGE'; payload: BroadcastReceiveMessage }
+  | { type: 'CLEAR_MESSAGES' }
   | { type: 'RESET_STATE' };
 
-// Reducer
+// === Initial State ===
+const initialState: WebSocketState = {
+  connection: {
+    status: 'disconnected',
+    clientId: null,
+    error: null,
+    lastPing: null,
+    latency: null,
+  },
+  currentRoom: null,
+  messages: [],
+  broadcastMessages: [],
+};
+
+// === Reducer ===
 function webSocketReducer(state: WebSocketState, action: WebSocketAction): WebSocketState {
   switch (action.type) {
-    case 'SET_CONNECTION_STATE':
-      return { ...state, connectionState: action.payload };
-    case 'SET_CLIENT_ID':
-      return { ...state, clientId: action.payload };
+    case 'UPDATE_CONNECTION':
+      return {
+        ...state,
+        connection: { ...state.connection, ...action.payload },
+      };
+
     case 'SET_CURRENT_ROOM':
-      return { ...state, currentRoom: action.payload };
-    case 'SET_ERROR':
-      return { ...state, error: action.payload };
-    case 'SET_LAST_PING':
-      return { ...state, lastPing: action.payload };
+      return {
+        ...state,
+        currentRoom: action.payload,
+        messages: action.payload ? state.messages : [], // ルーム退室時はメッセージをクリア
+      };
+
+    case 'UPDATE_ROOM_INFO':
+      return {
+        ...state,
+        currentRoom: state.currentRoom 
+          ? { ...state.currentRoom, ...action.payload }
+          : null,
+      };
+
+    case 'ADD_ROOM_MESSAGE':
+      return {
+        ...state,
+        messages: [...state.messages, action.payload].slice(-100), // 最新100件を保持
+      };
+
+    case 'ADD_BROADCAST_MESSAGE':
+      return {
+        ...state,
+        broadcastMessages: [...state.broadcastMessages, action.payload].slice(-50), // 最新50件を保持
+      };
+
+    case 'CLEAR_MESSAGES':
+      return {
+        ...state,
+        messages: [],
+        broadcastMessages: [],
+      };
+
     case 'RESET_STATE':
       return initialState;
+
     default:
       return state;
   }
 }
 
-// Context作成
-const WebSocketContext = createContext<WebSocketContextValue | null>(null);
-
-// Provider Props
-interface WebSocketProviderProps {
-  children: ReactNode;
-  url?: string;
+// === Context ===
+interface WebSocketContextValue {
+  // State
+  state: WebSocketState;
+  client: WebSocketClient | null;
+  
+  // Connection methods
+  connect: () => Promise<void>;
+  disconnect: () => void;
+  
+  // Room methods
+  createRoom: (roomId: string, roomName?: string, maxMembers?: number) => boolean;
+  joinRoom: (roomId: string) => boolean;
+  leaveRoom: () => boolean;
+  sendRoomMessage: (message: string) => boolean;
+  
+  // Other methods
+  broadcast: (message: string, data?: any) => boolean;
+  ping: () => boolean;
+  
+  // Event handlers
+  onMessage: (handlers: Partial<EventHandlers>) => () => void;
 }
 
-// Provider Component
+const WebSocketContext = createContext<WebSocketContextValue | null>(null);
+
+// === Provider ===
+interface WebSocketProviderProps {
+  children: React.ReactNode;
+  url?: string;
+  autoConnect?: boolean;
+}
+
 export function WebSocketProvider({ 
   children, 
-  url = 'ws://localhost:8080' 
+  url = 'ws://localhost:8080', 
+  autoConnect = true 
 }: WebSocketProviderProps) {
   const [state, dispatch] = useReducer(webSocketReducer, initialState);
-  
-  // WebSocketクライアントのシングルトン管理
-  const client = new WebSocketClient({ url });
+  const clientRef = useRef<WebSocketClient | null>(null);
 
-  // 接続関数
-  const connect = useCallback(async () => {
-    try {
-      await client.connect();
-    } catch (error) {
-      console.error('WebSocket connection failed:', error);
-      dispatch({ type: 'SET_ERROR', payload: 'Connection failed' });
-    }
-  }, [client]);
-
-  // 切断関数
-  const disconnect = useCallback(() => {
-    client.disconnect();
-    dispatch({ type: 'RESET_STATE' });
-  }, [client]);
-
-  // Ping関数
-  const ping = useCallback(() => {
-    client.ping();
-  }, [client]);
-
-  // WebSocketイベントハンドラーの設定
+  // WebSocketクライアントの初期化
   useEffect(() => {
-    const cleanup = client.onMultiple({
-      welcome: (data) => {
-        dispatch({ type: 'SET_CLIENT_ID', payload: data.clientId });
-        dispatch({ type: 'SET_ERROR', payload: null });
-        console.log('WebSocket connected:', data.message);
-      },
+    const client = new WebSocketClient({ url });
+    clientRef.current = client;
 
-      pong: (data) => {
-        dispatch({ type: 'SET_LAST_PING', payload: data.timestamp });
-      },
-
-      room_created: (data) => {
-        dispatch({ 
-          type: 'SET_CURRENT_ROOM', 
-          payload: {
-            roomId: data.roomId,
-            roomName: data.roomName,
-            participants: []
-          }
-        });
-        console.log('Room created:', data);
-      },
-
-      room_joined: (data) => {
-        dispatch({ 
-          type: 'SET_CURRENT_ROOM', 
-          payload: {
-            roomId: data.roomId,
-            roomName: data.roomName,
-            participants: data.participants
-          }
-        });
-        console.log('Joined room:', data);
-      },
-
-      room_left: (data) => {
-        dispatch({ type: 'SET_CURRENT_ROOM', payload: null });
-        console.log('Left room:', data);
-      },
-
-      user_joined_room: (data) => {
-        dispatch({ 
-          type: 'SET_CURRENT_ROOM', 
-          payload: state.currentRoom ? {
-            ...state.currentRoom,
-            participants: data.participants
-          } : null
-        });
-        console.log('User joined room:', data);
-      },
-
-      user_left_room: (data) => {
-        dispatch({ 
-          type: 'SET_CURRENT_ROOM', 
-          payload: state.currentRoom ? {
-            ...state.currentRoom,
-            participants: data.participants
-          } : null
-        });
-        console.log('User left room:', data);
-      },
-
-      room_broadcast: (data) => {
-        console.log('Room message:', data);
-        // メッセージは上位コンポーネントで処理
-      },
-
-      broadcast: (data) => {
-        console.log('Broadcast message:', data);
-        // メッセージは上位コンポーネントで処理
-      },
-
-      error: (data) => {
-        dispatch({ type: 'SET_ERROR', payload: data.message });
-        console.error('WebSocket error:', data);
-      }
+    // 接続状態の監視
+    const unsubscribeConnection = client.onConnectionStateChange((connectionState) => {
+      dispatch({ type: 'UPDATE_CONNECTION', payload: connectionState });
     });
 
-    return cleanup;
-  }, [client, state.currentRoom]);
+    // イベントハンドラーの設定
+    const unsubscribeEvents = client.onMultiple({
+      welcome: (message) => {
+        console.log('Connected to server:', message.message);
+      },
 
-  // 接続状態の監視
-  useEffect(() => {
-    const checkConnectionState = () => {
-      const currentState = client.getConnectionState();
-      if (currentState !== state.connectionState) {
-        dispatch({ type: 'SET_CONNECTION_STATE', payload: currentState });
-      }
+      room_created: (message) => {
+        dispatch({
+          type: 'SET_CURRENT_ROOM',
+          payload: {
+            roomId: message.roomId,
+            roomName: message.roomName,
+            memberCount: message.currentMembers,
+            maxMembers: message.maxMembers,
+            isJoined: true,
+          },
+        });
+      },
+
+      room_joined: (message) => {
+        dispatch({
+          type: 'UPDATE_ROOM_INFO',
+          payload: { memberCount: message.memberCount, isJoined: true },
+        });
+      },
+
+      room_left: (message) => {
+        dispatch({ type: 'SET_CURRENT_ROOM', payload: null });
+      },
+
+      room_broadcast: (message) => {
+        dispatch({ type: 'ADD_ROOM_MESSAGE', payload: message });
+      },
+
+      user_joined_room: (message) => {
+        if (state.currentRoom?.roomId === message.roomId) {
+          dispatch({
+            type: 'UPDATE_ROOM_INFO',
+            payload: { memberCount: message.memberCount },
+          });
+        }
+      },
+
+      user_left_room: (message) => {
+        if (state.currentRoom?.roomId === message.roomId) {
+          dispatch({
+            type: 'UPDATE_ROOM_INFO',
+            payload: { memberCount: message.memberCount },
+          });
+        }
+      },
+
+      broadcast: (message) => {
+        dispatch({ type: 'ADD_BROADCAST_MESSAGE', payload: message });
+      },
+
+      error: (message) => {
+        console.error('WebSocket error:', message.message);
+        dispatch({
+          type: 'UPDATE_CONNECTION',
+          payload: { error: message.message },
+        });
+      },
+    });
+
+    // 自動接続
+    if (autoConnect) {
+      client.connect().catch((error) => {
+        console.error('Auto-connect failed:', error);
+      });
+    }
+
+    return () => {
+      unsubscribeConnection();
+      unsubscribeEvents();
+      client.disconnect();
     };
+  }, [url, autoConnect]);
 
-    const interval = setInterval(checkConnectionState, 1000);
-    return () => clearInterval(interval);
-  }, [client, state.connectionState]);
+  // Connection methods
+  const connect = useCallback(async () => {
+    if (!clientRef.current) return;
+    await clientRef.current.connect();
+  }, []);
 
-  // プロバイダーの値
+  const disconnect = useCallback(() => {
+    if (!clientRef.current) return;
+    clientRef.current.disconnect();
+    dispatch({ type: 'RESET_STATE' });
+  }, []);
+
+  // Room methods
+  const createRoom = useCallback((roomId: string, roomName?: string, maxMembers?: number) => {
+    if (!clientRef.current) return false;
+    return clientRef.current.createRoom(roomId, roomName, maxMembers);
+  }, []);
+
+  const joinRoom = useCallback((roomId: string) => {
+    if (!clientRef.current) return false;
+    return clientRef.current.joinRoom(roomId);
+  }, []);
+
+  const leaveRoom = useCallback(() => {
+    if (!clientRef.current) return false;
+    return clientRef.current.leaveRoom();
+  }, []);
+
+  const sendRoomMessage = useCallback((message: string) => {
+    if (!clientRef.current) return false;
+    return clientRef.current.sendRoomMessage(message);
+  }, []);
+
+  // Other methods
+  const broadcast = useCallback((message: string, data?: any) => {
+    if (!clientRef.current) return false;
+    return clientRef.current.broadcast(message, data);
+  }, []);
+
+  const ping = useCallback(() => {
+    if (!clientRef.current) return false;
+    return clientRef.current.ping();
+  }, []);
+
+  const onMessage = useCallback((handlers: Partial<EventHandlers>) => {
+    if (!clientRef.current) return () => {};
+    return clientRef.current.onMultiple(handlers);
+  }, []);
+
   const value: WebSocketContextValue = {
-    ...state,
-    client,
+    state,
+    client: clientRef.current,
     connect,
     disconnect,
-    sendMessage: client.send.bind(client),
-    ping
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    sendRoomMessage,
+    broadcast,
+    ping,
+    onMessage,
   };
 
   return (
@@ -202,55 +285,54 @@ export function WebSocketProvider({
   );
 }
 
-// Custom Hook
-export function useWebSocket() {
+// === Custom Hooks ===
+
+export function useWebSocket(): WebSocketContextValue {
   const context = useContext(WebSocketContext);
   if (!context) {
-    throw new Error('useWebSocket must be used within a WebSocketProvider');
+    throw new Error('useWebSocket must be used within WebSocketProvider');
   }
   return context;
 }
 
-// 特定の機能に特化したhooks
 export function useWebSocketConnection() {
-  const { connectionState, connect, disconnect, error } = useWebSocket();
-  return { connectionState, connect, disconnect, error };
+  const { state, connect, disconnect, ping } = useWebSocket();
+  return {
+    connection: state.connection,
+    connect,
+    disconnect,
+    ping,
+    isConnected: state.connection.status === 'connected',
+    isConnecting: state.connection.status === 'connecting',
+    hasError: state.connection.status === 'error',
+  };
 }
 
 export function useWebSocketRoom() {
-  const { currentRoom, sendMessage } = useWebSocket();
-  
-  const createRoom = useCallback((roomName: string, maxPlayers?: number) => {
-    return sendMessage('create_room', { roomName, maxPlayers });
-  }, [sendMessage]);
-
-  const joinRoom = useCallback((roomId: string) => {
-    return sendMessage('join_room', { roomId });
-  }, [sendMessage]);
-
-  const leaveRoom = useCallback(() => {
-    return sendMessage('leave_room');
-  }, [sendMessage]);
-
-  const sendRoomMessage = useCallback((message: string) => {
-    return sendMessage('room_message', { message });
-  }, [sendMessage]);
-
+  const { state, createRoom, joinRoom, leaveRoom, sendRoomMessage } = useWebSocket();
   return {
-    currentRoom,
+    currentRoom: state.currentRoom,
+    messages: state.messages,
     createRoom,
     joinRoom,
     leaveRoom,
-    sendRoomMessage
+    sendRoomMessage,
+    isInRoom: !!state.currentRoom?.isJoined,
+  };
+}
+
+export function useWebSocketBroadcast() {
+  const { state, broadcast } = useWebSocket();
+  return {
+    broadcastMessages: state.broadcastMessages,
+    broadcast,
   };
 }
 
 export function useWebSocketMessages() {
-  const { client } = useWebSocket();
+  const { onMessage } = useWebSocket();
   
-  const sendBroadcast = useCallback((message: string) => {
-    return client?.send('broadcast', { message }) ?? false;
-  }, [client]);
-
-  return { sendBroadcast };
+  return useCallback((handlers: Partial<EventHandlers>) => {
+    return onMessage(handlers);
+  }, [onMessage]);
 }

@@ -1,0 +1,132 @@
+.connectionStatus {
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  margin-bottom: var(--spacing-md);
+}
+
+.statusIndicator {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin-bottom: var(--spacing-sm);
+}
+
+.statusIcon {
+  font-size: var(--font-size-base);
+}
+
+.statusText {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-base);
+}
+
+.statusText--connected {
+  color: var(--color-success);
+}
+
+.statusText--connecting {
+  color: var(--color-warning);
+}
+
+.statusText--error {
+  color: var(--color-error);
+}
+
+.statusText--disconnected {
+  color: var(--color-gray-500);
+}
+
+.connectionDetails {
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-xs);
+  background: var(--color-gray-50);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.detailItem {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-xs);
+}
+
+.detailItem:last-child {
+  margin-bottom: 0;
+}
+
+.detailLabel {
+  color: var(--color-text-secondary);
+}
+
+.detailValue {
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+}
+
+.detailItem--error .detailValue {
+  color: var(--color-error);
+}
+
+.connectionControls {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.controlButton {
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--transition-normal);
+}
+
+.controlButton:disabled {
+  background-color: var(--color-gray-300);
+  cursor: not-allowed;
+}
+
+.connectButton {
+  background-color: var(--color-success);
+  color: white;
+}
+
+.connectButton:hover:not(:disabled) {
+  background-color: var(--color-success-hover);
+}
+
+.disconnectButton {
+  background-color: var(--color-error);
+  color: white;
+}
+
+.disconnectButton:hover {
+  background-color: var(--color-error-hover);
+}
+
+.pingButton {
+  background-color: var(--color-info);
+  color: white;
+}
+
+.pingButton:hover {
+  background-color: var(--color-info-hover);
+}
+
+/* レスポンシブデザイン */
+@media (max-width: 600px) {
+  .connectionStatus {
+    padding: var(--spacing-sm);
+  }
+
+  .connectionControls {
+    flex-direction: column;
+  }
+
+  .controlButton {
+    width: 100%;
+  }
+}
