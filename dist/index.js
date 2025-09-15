@@ -32,17 +32,41 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const WebSocket = __importStar(require("ws"));
 const http_1 = require("http");
+const express_1 = __importDefault(require("express"));
+const cors_1 = __importDefault(require("cors"));
+const swagger_1 = require("./swagger");
 const PORT = process.env.PORT || 8080;
 class PokeServer {
     constructor(port) {
-        this.server = (0, http_1.createServer)();
+        // Express アプリケーション設定
+        this.app = (0, express_1.default)();
+        this.app.use((0, cors_1.default)());
+        this.app.use(express_1.default.json());
+        // Swagger UI設定
+        this.app.use('/api-docs', swagger_1.swaggerUi.serve, swagger_1.swaggerUi.setup(swagger_1.swaggerSpec, swagger_1.swaggerOptions));
+        // ルートエンドポイント
+        this.app.get('/', (req, res) => {
+            res.json({
+                message: 'Poke Server API',
+                documentation: `http://localhost:${port}/api-docs`,
+                websocket: `ws://localhost:${port}`
+            });
+        });
+        // HTTPサーバー作成
+        this.server = (0, http_1.createServer)(this.app);
+        // WebSocketサーバー設定
         this.wss = new WebSocket.Server({ server: this.server });
         this.setupWebSocketHandlers();
         this.server.listen(port, () => {
             console.log(`🚀 Poke Server running on port ${port}`);
+            console.log(`📚 API Documentation: http://localhost:${port}/api-docs`);
+            console.log(`🔌 WebSocket: ws://localhost:${port}`);
         });
     }
     setupWebSocketHandlers() {

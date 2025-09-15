@@ -1,20 +1,46 @@
 import * as WebSocket from 'ws';
 import { createServer } from 'http';
+import express from 'express';
+import cors from 'cors';
+import { swaggerSpec, swaggerUi, swaggerOptions } from './swagger';
 
 const PORT = process.env.PORT || 8080;
 
 class PokeServer {
   private wss: WebSocket.Server;
   private server: any;
+  private app: express.Application;
 
   constructor(port: number) {
-    this.server = createServer();
+    // Express アプリケーション設定
+    this.app = express();
+    this.app.use(cors());
+    this.app.use(express.json());
+    
+    // Swagger UI設定
+    this.app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerOptions));
+    
+    // ルートエンドポイント
+    this.app.get('/', (req: express.Request, res: express.Response) => {
+      res.json({
+        message: 'Poke Server API',
+        documentation: `http://localhost:${port}/api-docs`,
+        websocket: `ws://localhost:${port}`
+      });
+    });
+
+    // HTTPサーバー作成
+    this.server = createServer(this.app);
+    
+    // WebSocketサーバー設定
     this.wss = new WebSocket.Server({ server: this.server });
     
     this.setupWebSocketHandlers();
     
     this.server.listen(port, () => {
       console.log(`🚀 Poke Server running on port ${port}`);
+      console.log(`📚 API Documentation: http://localhost:${port}/api-docs`);
+      console.log(`🔌 WebSocket: ws://localhost:${port}`);
     });
   }
 

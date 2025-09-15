@@ -1,6 +1,7 @@
 declare class PokeServer {
     private wss;
     private server;
+    private app;
     constructor(port: number);
     private setupWebSocketHandlers;
     private handleMessage;
