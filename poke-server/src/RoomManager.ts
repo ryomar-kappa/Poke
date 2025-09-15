@@ -1,4 +1,4 @@
-import { RoomId, PlayerId, Room } from './types';
+import { RoomId, PlayerId, Room, GameState, Game } from './types';
 
 /**
  * ルーム管理クラス
@@ -7,7 +7,9 @@ import { RoomId, PlayerId, Room } from './types';
 export class RoomManager {
   private rooms: Map<RoomId, Room> = new Map();
   private playerRooms: Map<PlayerId, RoomId> = new Map();
+  private games: Map<RoomId, Game> = new Map();
   private roomIdCounter: number = 1;
+  private gameIdCounter: number = 1;
 
   /**
    * ルーム作成（サーバー側でID採番）
@@ -131,5 +133,73 @@ export class RoomManager {
       rooms: Array.from(this.rooms.keys()),
       players: Array.from(this.playerRooms.keys()),
     };
+  }
+
+  /**
+   * ゲーム開始
+   * @param roomId ルームID
+   * @returns ゲーム開始成功時true
+   */
+  startGame(roomId: RoomId): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.members.size < 2) {
+      return false; // ルームが存在しないか、参加者が2人未満
+    }
+
+    // プレイヤー順序をランダムに決定
+    const playerOrder = Array.from(room.members).sort(() => Math.random() - 0.5);
+    
+    // ゲーム状態を初期化
+    room.gameState = {
+      isGameActive: true,
+      currentTurnPlayerId: playerOrder[0], // 最初のプレイヤーから開始
+      playerOrder: playerOrder
+    };
+
+    return true;
+  }
+
+  /**
+   * ゲーム状態を取得
+   * @param roomId ルームID
+   * @returns ゲーム状態（存在しない場合undefined）
+   */
+  getGameState(roomId: RoomId): GameState | undefined {
+    const room = this.rooms.get(roomId);
+    return room?.gameState;
+  }
+
+  /**
+   * ターン終了（次のプレイヤーにターンを回す）
+   * @param roomId ルームID
+   * @returns ターン変更成功時true
+   */
+  nextTurn(roomId: RoomId): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.gameState || !room.gameState.isGameActive) {
+      return false;
+    }
+
+    const { playerOrder, currentTurnPlayerId } = room.gameState;
+    const currentIndex = playerOrder.indexOf(currentTurnPlayerId);
+    const nextIndex = (currentIndex + 1) % playerOrder.length;
+    
+    room.gameState.currentTurnPlayerId = playerOrder[nextIndex];
+    return true;
+  }
+
+  /**
+   * ゲーム終了
+   * @param roomId ルームID
+   * @returns ゲーム終了成功時true
+   */
+  endGame(roomId: RoomId): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.gameState) {
+      return false;
+    }
+
+    room.gameState.isGameActive = false;
+    return true;
   }
 }

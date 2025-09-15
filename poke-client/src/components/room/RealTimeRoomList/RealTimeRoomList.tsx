@@ -1,9 +1,11 @@
 import { useWebSocketConnection } from '../../../hooks/useWebSocketConnection';
+import { useRoomStore } from '../../../stores/roomStore';
 import styles from './RealTimeRoomList.module.css';
 
 
 export default function RealTimeRoomList() {
-  const { isConnected, rooms, joinRoom } = useWebSocketConnection();
+  const { isConnected, joinRoom } = useWebSocketConnection();
+  const { rooms } = useRoomStore();
 
   if (!isConnected) {
     return (

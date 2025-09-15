@@ -10,6 +10,20 @@ export interface Room {
   members: Set<PlayerId>; // 参加者のプレイヤーIDセット
 }
 
+// Game State
+export interface GameState {
+  isGameActive: boolean; // ゲームが開始されているかどうか
+  currentTurnPlayerId: PlayerId; // 現在のターンのプレイヤーID
+  playerOrder: PlayerId[]; // プレイヤーの順番
+}
+
+// Game Entity
+export interface Game {
+  id: string; // ゲームID
+  roomId: RoomId; // 関連するルームID
+  gameState: GameState; // ゲーム状態
+}
+
 // Player拡張
 export interface Player {
   id: PlayerId; // プレイヤー識別子
@@ -80,6 +94,7 @@ export interface GameStartedMessage {
   type: 'game_started';
   roomId: RoomId;
   playerIds: PlayerId[];
+  gameState: GameState;
 }
 
 export interface ErrorMessage {

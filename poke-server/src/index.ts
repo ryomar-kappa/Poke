@@ -257,14 +257,28 @@ class PokeServer {
 
   // ゲーム開始ハンドラー
   private handleStartGame(ws: WebSocket, playerId: PlayerId): void {
-    // TODO: ゲーム開始ロジックの実装
-    // - プレイヤーがルームに参加しているかチェック
-    // - ルーム内の他のプレイヤーがいるかチェック
-    // - ゲーム開始の条件を満たしているかチェック
-    
     const roomId = this.roomManager.getPlayerRoom(playerId);
     if (!roomId) {
       const errorMessage: ErrorMessage = { type: 'error', message: 'Not in a room' };
+      this.sendMessage(ws, errorMessage);
+      return;
+    }
+
+    // ゲーム開始処理
+    const success = this.roomManager.startGame(roomId);
+    if (!success) {
+      const errorMessage: ErrorMessage = { 
+        type: 'error', 
+        message: 'Cannot start game. Need at least 2 players.' 
+      };
+      this.sendMessage(ws, errorMessage);
+      return;
+    }
+
+    // ゲーム状態を取得
+    const gameState = this.roomManager.getGameState(roomId);
+    if (!gameState) {
+      const errorMessage: ErrorMessage = { type: 'error', message: 'Failed to initialize game state' };
       this.sendMessage(ws, errorMessage);
       return;
     }
@@ -274,7 +288,8 @@ class PokeServer {
     const gameStartedMessage: GameStartedMessage = {
       type: 'game_started',
       roomId: roomId,
-      playerIds: playerIds
+      playerIds: playerIds,
+      gameState: gameState
     };
     
     this.broadcastToRoom(roomId, gameStartedMessage);

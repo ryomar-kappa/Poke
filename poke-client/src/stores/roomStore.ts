@@ -19,7 +19,7 @@ interface RoomState {
   handleStartGame: () => void;
   handleLeaveGame: () => void;
   
-  // WebSocketイベントハンドラー
+  // WebSocketイベントハンドラー（WebSocketProviderから直接呼び出される）
   handleRoomCreated: (roomId: string) => void;
   handleRoomJoined: (roomId: string) => void;
 }

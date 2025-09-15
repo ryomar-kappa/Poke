@@ -7,7 +7,6 @@ import RealTimeRoomList from "./components/room/RealTimeRoomList/RealTimeRoomLis
 import WaitingRoom from "./components/room/WaitingRoom/WaitingRoom";
 import GameScreen from "./components/game/GameScreen";
 import { useRoomStore } from "./stores/roomStore";
-import { useRoomWebSocket } from "./hooks/useRoomWebSocket";
 import styles from "./App.module.css";
 
 // メインアプリケーションコンポーネント
@@ -20,8 +19,6 @@ function AppContent() {
     handleCreateRoom: storeHandleCreateRoom,
     handleLeaveGame: storeHandleLeaveGame,
   } = useRoomStore();
-
-  useRoomWebSocket();
 
   const { connectionState, connect, createRoom, playerId } =
     useWebSocketConnection();

@@ -6,13 +6,12 @@ import type {
   WebSocketConnectionState,
   EventHandlers,
   WebSocketContextValue,
-  Room,
 } from "../types/websocket";
+import { useRoomStore } from "../stores/roomStore";
 
 // === Action Types ===
 type WebSocketAction =
   | { type: "UPDATE_CONNECTION"; payload: Partial<WebSocketConnectionState> }
-  | { type: "UPDATE_ROOMS"; payload: Room[] }
   | { type: "RESET_STATE" };
 
 // === Initial State ===
@@ -24,7 +23,6 @@ const initialState: WebSocketState = {
     lastPing: null,
     latency: null,
   },
-  rooms: [],
 };
 
 // === Reducer ===
@@ -37,12 +35,6 @@ function webSocketReducer(
       return {
         ...state,
         connection: { ...state.connection, ...action.payload },
-      };
-
-    case "UPDATE_ROOMS":
-      return {
-        ...state,
-        rooms: action.payload,
       };
 
     case "RESET_STATE":
@@ -64,12 +56,6 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   const [state, dispatch] = useReducer(webSocketReducer, initialState);
   const clientRef = useRef<WebSocketClient | null>(null);
   const mountedRef = useRef(true);
-  const roomCreatedCallbackRef = useRef<((roomId: string) => void) | null>(
-    null
-  );
-  const roomJoinedCallbackRef = useRef<((roomId: string) => void) | null>(
-    null
-  );
 
   // === Connection Actions ===
   const connect = useCallback(async (): Promise<void> => {
@@ -124,28 +110,25 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
         room_created: (message) => {
           if (!mountedRef.current) return;
           console.log("Room created:", message.roomId);
-          // コールバック実行
-          if (roomCreatedCallbackRef.current) {
-            roomCreatedCallbackRef.current(message.roomId);
-          }
+          
+          // roomStoreを直接更新
+          useRoomStore.getState().handleRoomCreated(message.roomId);
         },
 
         room_joined: (message) => {
           if (!mountedRef.current) return;
           console.log("Room joined:", message.roomId);
-          // コールバック実行
-          if (roomJoinedCallbackRef.current) {
-            roomJoinedCallbackRef.current(message.roomId);
-          }
+          
+          // roomStoreを直接更新
+          useRoomStore.getState().handleRoomJoined(message.roomId);
         },
 
         rooms_update: (message) => {
           if (!mountedRef.current) return;
           console.log("Rooms updated:", message.rooms);
-          dispatch({
-            type: "UPDATE_ROOMS",
-            payload: message.rooms,
-          });
+          
+          // roomStoreを直接更新
+          useRoomStore.getState().setRooms(message.rooms);
         },
 
         error: (message) => {
@@ -239,19 +222,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     }
   }, [state.connection.status]);
 
-  const setRoomCreatedCallback = useCallback(
-    (callback: (roomId: string) => void): void => {
-      roomCreatedCallbackRef.current = callback;
-    },
-    []
-  );
 
-  const setRoomJoinedCallback = useCallback(
-    (callback: (roomId: string) => void): void => {
-      roomJoinedCallbackRef.current = callback;
-    },
-    []
-  );
 
   // === Derived State ===
   const isConnected = state.connection.status === "connected";
@@ -276,14 +247,11 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   // === Context Value ===
   const contextValue: WebSocketContextValue = {
     connection: state.connection,
-    rooms: state.rooms,
     connect,
     disconnect,
     ping,
     createRoom,
     joinRoom,
-    setRoomCreatedCallback,
-    setRoomJoinedCallback,
     playerId,
     isConnected,
     isConnecting,

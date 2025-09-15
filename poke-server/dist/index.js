@@ -41,9 +41,12 @@ const http_1 = require("http");
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const swagger_1 = require("./swagger");
+const RoomManager_1 = require("./RoomManager");
 const PORT = process.env.PORT || 8080;
 class PokeServer {
     constructor(port) {
+        this.roomManager = new RoomManager_1.RoomManager();
+        this.playerConnections = new Map();
         // Express アプリケーション設定
         this.app = (0, express_1.default)();
         this.app.use((0, cors_1.default)());
@@ -71,78 +74,78 @@ class PokeServer {
     }
     setupWebSocketHandlers() {
         this.wss.on('connection', (ws) => {
-            const clientId = this.generateClientId();
-            console.log(`🔌 Client connected: ${clientId}`);
+            const playerId = this.generateClientId();
+            console.log(`🔌 Player connected: ${playerId}`);
+            // プレイヤー接続を登録
+            this.playerConnections.set(playerId, ws);
             ws.on('message', (data) => {
-                this.handleMessage(ws, clientId, data);
+                this.handleMessage(ws, playerId, data);
             });
             ws.on('close', (code) => {
-                console.log(`🔌 Client disconnected: ${clientId} (${code})`);
+                console.log(`🔌 Player disconnected: ${playerId} (${code})`);
+                // ルームからの退出とクリーンアップ
+                this.roomManager.handlePlayerDisconnect(playerId);
+                this.playerConnections.delete(playerId);
+                this.broadcastRoomUpdate();
             });
             ws.on('error', (error) => {
-                console.error(`❌ WebSocket error for ${clientId}:`, error);
+                console.error(`❌ WebSocket error for ${playerId}:`, error);
             });
             // Send welcome message
-            this.sendMessage(ws, {
+            const welcomeMessage = {
                 type: 'welcome',
-                clientId: clientId,
+                clientId: playerId,
                 message: 'Connected to Poke Server'
-            });
+            };
+            this.sendMessage(ws, welcomeMessage);
         });
     }
-    handleMessage(ws, clientId, data) {
+    handleMessage(ws, playerId, data) {
         try {
             const message = JSON.parse(data.toString());
-            console.log(`📨 Message from ${clientId}:`, message);
+            console.log(`📨 Message from ${playerId}:`, message);
             switch (message.type) {
-                case 'poke':
-                    this.handlePoke(ws, clientId, message);
+                case 'ping': {
+                    const pongMessage = { type: 'pong', timestamp: Date.now() };
+                    this.sendMessage(ws, pongMessage);
                     break;
-                case 'ping':
-                    this.sendMessage(ws, { type: 'pong', timestamp: Date.now() });
+                }
+                case 'create_room':
+                    this.handleCreateRoom(ws, playerId);
                     break;
-                case 'broadcast':
-                    this.broadcast(message.payload, clientId);
+                case 'get_rooms':
+                    this.handleGetRooms(ws);
                     break;
-                default:
-                    this.sendMessage(ws, {
+                case 'join_room':
+                    this.handleJoinRoom(ws, playerId, message.roomId);
+                    break;
+                case 'leave_room':
+                    this.handleLeaveRoom(ws, playerId);
+                    break;
+                case 'start_game':
+                    this.handleStartGame(ws, playerId);
+                    break;
+                default: {
+                    const errorMessage = {
                         type: 'error',
                         message: `Unknown message type: ${message.type}`
-                    });
+                    };
+                    this.sendMessage(ws, errorMessage);
+                }
             }
         }
         catch (error) {
-            console.error(`❌ Failed to parse message from ${clientId}:`, error);
+            console.error(`❌ Failed to parse message from ${playerId}:`, error);
             this.sendMessage(ws, {
                 type: 'error',
                 message: 'Invalid JSON format'
             });
         }
     }
-    handlePoke(ws, clientId, message) {
-        const response = {
-            type: 'poke_response',
-            from: clientId,
-            target: message.target || 'server',
-            message: message.message || 'poke!',
-            timestamp: Date.now()
-        };
-        if (message.target === 'all') {
-            this.broadcast(response, clientId);
-        }
-        else {
-            this.sendMessage(ws, response);
-        }
-    }
-    broadcast(message, excludeClientId) {
+    broadcast(message) {
         this.wss.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
-                this.sendMessage(client, {
-                    ...message,
-                    type: 'broadcast',
-                    from: excludeClientId,
-                    timestamp: Date.now()
-                });
+                this.sendMessage(client, message);
             }
         });
     }
@@ -159,6 +162,121 @@ class PokeServer {
             connectedClients: this.wss.clients.size,
             serverUptime: process.uptime()
         };
+    }
+    // ルーム作成ハンドラー
+    handleCreateRoom(ws, playerId) {
+        const room = this.roomManager.createRoom();
+        // 作成者を自動的にルームに参加させる
+        this.roomManager.joinRoom(playerId, room.id);
+        const roomCreatedMessage = { type: 'room_created', roomId: room.id };
+        this.sendMessage(ws, roomCreatedMessage);
+        // 作成者にルーム参加成功通知も送信
+        const roomJoinedMessage = { type: 'room_joined', roomId: room.id };
+        this.sendMessage(ws, roomJoinedMessage);
+        this.broadcastRoomUpdate();
+    }
+    // ルーム一覧取得ハンドラー
+    handleGetRooms(ws) {
+        const rooms = this.roomManager.getRoomList();
+        const roomsUpdateMessage = { type: 'rooms_update', rooms };
+        this.sendMessage(ws, roomsUpdateMessage);
+    }
+    // ルーム参加ハンドラー
+    handleJoinRoom(ws, playerId, roomId) {
+        const success = this.roomManager.joinRoom(playerId, roomId);
+        if (success) {
+            // 参加者に成功通知
+            const roomJoinedMessage = { type: 'room_joined', roomId: roomId };
+            this.sendMessage(ws, roomJoinedMessage);
+            // ルーム内の他のプレイヤーに参加通知
+            this.broadcastPlayerJoined(roomId, playerId);
+            // 全プレイヤーにルーム一覧更新通知
+            this.broadcastRoomUpdate();
+        }
+        else {
+            const errorMessage = { type: 'error', message: 'Room not found' };
+            this.sendMessage(ws, errorMessage);
+        }
+    }
+    // ルーム退出ハンドラー
+    handleLeaveRoom(ws, playerId) {
+        const success = this.roomManager.leaveRoom(playerId);
+        if (success) {
+            this.broadcastRoomUpdate();
+        }
+    }
+    // ルーム一覧更新をブロードキャスト
+    broadcastRoomUpdate() {
+        const rooms = this.roomManager.getRoomList();
+        const roomsUpdateMessage = { type: 'rooms_update', rooms };
+        this.broadcast(roomsUpdateMessage);
+    }
+    // ルーム内のプレイヤーにブロードキャスト
+    broadcastToRoom(roomId, message, excludePlayerId) {
+        const roomMembers = this.roomManager.getRoomMembers(roomId);
+        roomMembers.forEach(memberId => {
+            if (memberId !== excludePlayerId) {
+                const memberWs = this.playerConnections.get(memberId);
+                if (memberWs) {
+                    this.sendMessage(memberWs, message);
+                }
+            }
+        });
+    }
+    // プレイヤー参加通知（各受信者に個別のメッセージを送信）
+    broadcastPlayerJoined(roomId, joinedPlayerId) {
+        const roomMembers = this.roomManager.getRoomMembers(roomId);
+        const memberCount = roomMembers.length;
+        roomMembers.forEach(memberId => {
+            if (memberId !== joinedPlayerId) {
+                const memberWs = this.playerConnections.get(memberId);
+                if (memberWs) {
+                    const playerJoinedMessage = {
+                        type: 'player_joined',
+                        myPlayerId: memberId,
+                        joinedPlayerId: joinedPlayerId,
+                        roomId: roomId,
+                        memberCount: memberCount
+                    };
+                    this.sendMessage(memberWs, playerJoinedMessage);
+                }
+            }
+        });
+    }
+    // ゲーム開始ハンドラー
+    handleStartGame(ws, playerId) {
+        const roomId = this.roomManager.getPlayerRoom(playerId);
+        if (!roomId) {
+            const errorMessage = { type: 'error', message: 'Not in a room' };
+            this.sendMessage(ws, errorMessage);
+            return;
+        }
+        // ゲーム開始処理
+        const success = this.roomManager.startGame(roomId);
+        if (!success) {
+            const errorMessage = {
+                type: 'error',
+                message: 'Cannot start game. Need at least 2 players.'
+            };
+            this.sendMessage(ws, errorMessage);
+            return;
+        }
+        // ゲーム状態を取得
+        const gameState = this.roomManager.getGameState(roomId);
+        if (!gameState) {
+            const errorMessage = { type: 'error', message: 'Failed to initialize game state' };
+            this.sendMessage(ws, errorMessage);
+            return;
+        }
+        // ゲーム開始通知をルーム内全員に送信
+        const playerIds = this.roomManager.getRoomMembers(roomId);
+        const gameStartedMessage = {
+            type: 'game_started',
+            roomId: roomId,
+            playerIds: playerIds,
+            gameState: gameState
+        };
+        this.broadcastToRoom(roomId, gameStartedMessage);
     }
 }
 // Start the server
