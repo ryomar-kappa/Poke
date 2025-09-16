@@ -29,6 +29,23 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
+.actionHint {
+  font-weight: normal;
+  font-size: 0.7rem;
+  color: rgba(0, 255, 0, 0.8);
+  font-style: italic;
+  animation: pulse 2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .cardSlot {
   width: 60px;
   height: 80px;

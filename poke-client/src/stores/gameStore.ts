@@ -121,3 +121,48 @@ export const selectOpponentBattleFieldCard = (state: GameStoreState) => {
   const playerState = GameStateUtils.getOpponentPlayerState(gameState, myPlayerId, player1Id);
   return playerState?.battleField || null;
 };
+
+// === ベンチ関連セレクタ ===
+export const selectMyBenchCards = (state: GameStoreState) => {
+  const gameState = state.currentGameState;
+  const myPlayerId = getMyPlayerId();
+  const player1Id = getPlayer1Id();
+  
+  if (!gameState || !myPlayerId || !player1Id) {
+    return Array(5).fill(null);  // 5要素のnull配列
+  }
+  
+  const playerState = GameStateUtils.getMyPlayerState(gameState, myPlayerId, player1Id);
+  return playerState?.bench || Array(5).fill(null);
+};
+
+export const selectOpponentBenchCards = (state: GameStoreState) => {
+  const gameState = state.currentGameState;
+  const myPlayerId = getMyPlayerId();
+  const player1Id = getPlayer1Id();
+  
+  if (!gameState || !myPlayerId || !player1Id) {
+    return Array(5).fill(null);
+  }
+  
+  const playerState = GameStateUtils.getOpponentPlayerState(gameState, myPlayerId, player1Id);
+  return playerState?.bench || Array(5).fill(null);
+};
+
+export const selectAvailableBenchSlots = (state: GameStoreState) => {
+  const benchCards = selectMyBenchCards(state);
+  const availableSlots: number[] = [];
+  
+  benchCards.forEach((card, index) => {
+    if (!card) {
+      availableSlots.push(index);
+    }
+  });
+  
+  return availableSlots;
+};
+
+export const selectHasBenchSpace = (state: GameStoreState) => {
+  const benchCards = selectMyBenchCards(state);
+  return benchCards.some(slot => slot === null || slot === undefined);
+};

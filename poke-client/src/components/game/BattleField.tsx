@@ -8,9 +8,16 @@ interface BattleFieldProps {
   playerName?: string;
   handCount?: number;
   battleFieldCard?: Card | null;
+  benchCards?: (Card | null)[];
 }
 
-const BattleField: React.FC<BattleFieldProps> = ({ type, playerName, handCount, battleFieldCard }) => {
+const BattleField: React.FC<BattleFieldProps> = ({ 
+  type, 
+  playerName, 
+  handCount, 
+  battleFieldCard, 
+  benchCards
+}) => {
   const isPlayer = type === 'player';
   
   return (
@@ -26,7 +33,11 @@ const BattleField: React.FC<BattleFieldProps> = ({ type, playerName, handCount, 
         )}
       </div>
       <div className={styles.fieldContent}>
-        <BattleArea type={type} battleFieldCard={battleFieldCard} />
+        <BattleArea 
+          type={type} 
+          battleFieldCard={battleFieldCard}
+          benchCards={benchCards}
+        />
       </div>
     </div>
   );

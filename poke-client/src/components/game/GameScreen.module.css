@@ -96,6 +96,38 @@
   text-align: center;
 }
 
+.playHint {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: rgba(0, 123, 255, 0.1);
+  border: 1px solid rgba(0, 123, 255, 0.3);
+  border-radius: 4px;
+  color: #007bff;
+  font-size: 0.85rem;
+  font-weight: 500;
+  animation: glow 2s ease-in-out infinite alternate;
+}
+
+.selectHint {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: rgba(255, 193, 7, 0.1);
+  border: 1px solid rgba(255, 193, 7, 0.3);
+  border-radius: 4px;
+  color: #856404;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+@keyframes glow {
+  from {
+    background: rgba(0, 123, 255, 0.1);
+  }
+  to {
+    background: rgba(0, 123, 255, 0.2);
+  }
+}
+
 .gameControls {
   display: flex;
   justify-content: center;

@@ -6,6 +6,7 @@ import type {
   WebSocketConnectionState,
   EventHandlers,
   WebSocketContextValue,
+  PlayZone,
 } from "../types/websocket";
 import { useRoomStore } from "../stores/roomStore";
 import { usePlayerStore } from "../stores/playerStore";
@@ -336,13 +337,13 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
   );
 
   const playCard = useCallback(
-    (roomId: string, cardIndex: number): void => {
+    (roomId: string, cardIndex: number, targetZone?: PlayZone, benchIndex?: number): void => {
       if (!clientRef.current || state.connection.status !== "connected") {
         return;
       }
 
       try {
-        clientRef.current.playCard(roomId, cardIndex);
+        clientRef.current.playCard(roomId, cardIndex, targetZone, benchIndex);
       } catch {
         // Play card failed
       }

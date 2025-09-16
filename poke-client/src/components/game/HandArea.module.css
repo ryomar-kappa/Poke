@@ -20,6 +20,18 @@
   text-align: center;
 }
 
+.dragInstruction {
+  margin-top: 0.3rem;
+  padding: 0.4rem;
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid rgba(0, 255, 0, 0.3);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #28a745;
+  font-style: italic;
+}
+
 .handCards {
   display: flex;
   gap: 0.5rem;
@@ -51,6 +63,31 @@
 .card:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.card.draggable {
+  cursor: grab;
+  transition: all 0.2s ease;
+}
+
+.card.draggable:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 4px 8px rgba(0, 255, 0, 0.3);
+  border-color: #28a745;
+}
+
+.card.draggable:active {
+  cursor: grabbing;
+}
+
+.card.notDraggable {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.card.notDraggable:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 /* カードタイプ別の色分け */

@@ -1,5 +1,5 @@
 // ゲーム関連の型定義
-import type { Card } from "@poke/shared";
+import type { Card, BasePlayerState } from "@poke/shared";
 
 // Card型を再エクスポート
 export type { Card } from "@poke/shared";
@@ -32,12 +32,8 @@ export const DeckUtils = {
   }
 };
 
-// Player State
-export interface PlayerState {
-  hands: Card[]; // プレイヤーの手札
-  deck: Card[]; // プレイヤーのデッキ
-  battleField: Card | null; // バトル場のカード
-}
+// Player State - BasePlayerStateを拡張
+export type PlayerState = BasePlayerState;
 
 // Game State
 export interface GameState {

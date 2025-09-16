@@ -10,6 +10,7 @@ import {
   WebSocketRoom,
   Deck,
 } from "./types";
+import { PlayZone } from "../../poke-shared/src/types";
 import { CardFactory } from "./CardFactory";
 
 /**
@@ -263,13 +264,26 @@ export class RoomManager {
    * @returns ターン変更成功時true
    */
   /**
-   * カードをプレイ（手札からバトル場に出す）
+   * カードをプレイ（手札からバトル場に出す）（後方互換性のため保持）
    * @param roomId ルームID
    * @param playerId プレイヤーID  
    * @param cardIndex 手札のカードインデックス
    * @returns プレイ成功時true
    */
   playCard(roomId: RoomId, playerId: PlayerId, cardIndex: number): boolean {
+    return this.playCardToZone(roomId, playerId, cardIndex, 'battlefield');
+  }
+
+  /**
+   * カードをバトル場またはベンチにプレイ
+   * @param roomId ルームID
+   * @param playerId プレイヤーID
+   * @param cardIndex 手札のカードインデックス
+   * @param targetZone 配置先ゾーン
+   * @param benchIndex ベンチの場合のインデックス（0-4）
+   * @returns プレイ成功時true
+   */
+  playCardToZone(roomId: RoomId, playerId: PlayerId, cardIndex: number, targetZone: PlayZone, benchIndex?: number): boolean {
     const game = this.games.get(roomId);
     if (!game) return false;
 
@@ -285,9 +299,10 @@ export class RoomManager {
       : game.gameState.player2State;
 
     // カードをプレイ
-    const playedCard = playerState.playCard(cardIndex);
+    const playedCard = playerState.playCardToZone(cardIndex, targetZone, benchIndex);
     
-    console.log(`🎴 Player ${playerId} played card: ${playedCard?.name} from index ${cardIndex}`);
+    const zoneText = targetZone === 'battlefield' ? 'battlefield' : `bench slot ${benchIndex}`;
+    console.log(`🎴 Player ${playerId} played card: ${playedCard?.name} from index ${cardIndex} to ${zoneText}`);
     return playedCard !== null;
   }
 

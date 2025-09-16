@@ -1,6 +1,10 @@
 // WebSocket イベント型定義（基本のみ）
 
 import type { GameState } from "./game";
+import type { PlayZone, GameStateUpdateReason } from "@poke/shared";
+
+// Re-export PlayZone for use in other modules
+export type { PlayZone } from "@poke/shared";
 
 // === Player型定義 ===
 export interface Player {
@@ -45,6 +49,8 @@ export interface PlayCardMessage {
   type: "play_card";
   roomId: string;
   cardIndex: number;
+  targetZone: PlayZone;
+  benchIndex?: number;  // ベンチの場合のインデックス（0-4）
 }
 
 export type ClientMessage =
@@ -94,7 +100,7 @@ export interface GameStateUpdatedMessage {
   type: "game_state_updated";
   roomId: string;
   gameState: GameState;
-  reason: 'turn_change' | 'turn_start_draw' | 'card_played' | 'other';
+  reason: GameStateUpdateReason;
 }
 
 export interface ErrorMessage {
@@ -159,7 +165,7 @@ export interface WebSocketContextValue {
   joinRoom: (roomId: string, playerName?: string) => void;
   startGame: (roomId: string) => void;
   turnEnd: (roomId: string) => void;
-  playCard: (roomId: string, cardIndex: number) => void;
+  playCard: (roomId: string, cardIndex: number, targetZone?: PlayZone, benchIndex?: number) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;

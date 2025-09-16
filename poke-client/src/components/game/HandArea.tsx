@@ -5,14 +5,19 @@ import styles from './HandArea.module.css';
 interface HandAreaProps {
   hands?: readonly Card[];
   playerName?: string;
-  onCardPlay?: (cardIndex: number) => void;
 }
 
-const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName, onCardPlay }) => {
-  const handleCardClick = (cardIndex: number) => {
-    if (onCardPlay) {
-      onCardPlay(cardIndex);
+const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName }) => {
+  const handleDragStart = (e: React.DragEvent, cardIndex: number) => {
+    const card = hands[cardIndex];
+    if (!card || card.cardType !== 'pokemon') {
+      e.preventDefault();
+      return;
     }
+    
+    e.dataTransfer.setData('cardIndex', cardIndex.toString());
+    e.dataTransfer.setData('cardName', card.name);
+    e.dataTransfer.effectAllowed = 'move';
   };
   return (
     <div className={styles.handArea}>
@@ -20,6 +25,9 @@ const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName, onCardPlay 
         <h3 className={styles.handTitle}>
           {playerName || 'プレイヤー'}の手札 ({hands.length}枚)
         </h3>
+        <div className={styles.dragInstruction}>
+          ポケモンカードをバトル場またはベンチにドラッグ&ドロップ
+        </div>
       </div>
       
       <div className={styles.handCards}>
@@ -31,8 +39,12 @@ const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName, onCardPlay 
           hands.map((card, index) => (
             <div 
               key={`${card.name}-${index}`}
-              className={styles.card}
-              onClick={() => handleCardClick(index)}
+              className={`${styles.card} ${
+                card.cardType === 'pokemon' ? styles.draggable : styles.notDraggable
+              }`}
+              draggable={card.cardType === 'pokemon'}
+              onDragStart={(e) => handleDragStart(e, index)}
+              title={card.cardType === 'pokemon' ? `${card.name} - ドラッグで配置可能` : `${card.name} - 配置不可`}
             >
               <div className={styles.cardImage}>
                 {card.imagePath ? (

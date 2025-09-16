@@ -2,7 +2,6 @@ import * as WebSocket from 'ws';
 import { createServer } from 'http';
 import express from 'express';
 import cors from 'cors';
-import { swaggerSpec, swaggerUi, swaggerOptions } from './swagger';
 import { RoomManager } from './RoomManager';
 import { 
   RoomId, 
@@ -35,14 +34,11 @@ class PokeServer {
     this.app.use(cors());
     this.app.use(express.json());
     
-    // Swagger UI設定
-    this.app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerOptions));
     
     // ルートエンドポイント
     this.app.get('/', (req: express.Request, res: express.Response) => {
       res.json({
         message: 'Poke Server API',
-        documentation: `http://localhost:${port}/api-docs`,
         websocket: `ws://localhost:${port}`
       });
     });
@@ -57,7 +53,6 @@ class PokeServer {
     
     this.server.listen(port, () => {
       console.log(`🚀 Poke Server running on port ${port}`);
-      console.log(`📚 API Documentation: http://localhost:${port}/api-docs`);
       console.log(`🔌 WebSocket: ws://localhost:${port}`);
     });
   }
@@ -122,7 +117,7 @@ class PokeServer {
         this.handleTurnEnd(ws, playerId, message.roomId as RoomId);
         break;
       case 'play_card':
-        this.handlePlayCard(ws, playerId, message.roomId as RoomId, message.cardIndex!);
+        this.handlePlayCard(ws, playerId, message);
         break;
       default:
         break;
@@ -298,10 +293,17 @@ class PokeServer {
     }
   }
 
-  private handlePlayCard(ws: WebSocket, playerId: PlayerId, roomId: RoomId, cardIndex: number): void {
-    console.log(`🎴 Play card requested by ${playerId} in room ${roomId}, cardIndex: ${cardIndex}`);
+  private handlePlayCard(ws: WebSocket, playerId: PlayerId, message: ClientToServerMessage): void {
+    const { roomId, cardIndex, targetZone, benchIndex } = message;
     
-    const success = this.roomManager.playCard(roomId, playerId, cardIndex);
+    if (!roomId || cardIndex === undefined || !targetZone) {
+      console.error('Invalid play card request - missing required fields');
+      return;
+    }
+
+    console.log(`🎴 Play card requested by ${playerId} in room ${roomId}, cardIndex: ${cardIndex}, targetZone: ${targetZone}, benchIndex: ${benchIndex}`);
+    
+    const success = this.roomManager.playCardToZone(roomId, playerId, cardIndex, targetZone, benchIndex);
     
     if (success) {
       // 更新されたゲーム状態を取得
@@ -309,18 +311,24 @@ class PokeServer {
       if (gameState) {
         const roomPlayers = this.roomManager.getRoomPlayers(roomId);
         
+        // 配置先に応じてreasonを決定
+        const reason = targetZone === 'battlefield' ? 'card_played_battlefield' : 'card_played_bench';
+        
         // ゲーム状態更新をブロードキャスト
         const gameStateUpdatedMessage: GameStateUpdatedMessage = {
           type: 'game_state_updated',
           roomId: roomId,
           gameState: gameState,
-          reason: 'card_played'
+          reason: reason
         };
         
         this.broadcastToRoom(roomId, gameStateUpdatedMessage);
         
-        console.log(`📊 Card played successfully by ${playerId}`);
+        const zoneText = targetZone === 'battlefield' ? 'battlefield' : `bench slot ${benchIndex}`;
+        console.log(`📊 Card played successfully by ${playerId} to ${zoneText}`);
       }
+    } else {
+      console.log(`❌ Failed to play card by ${playerId}`);
     }
   }
 }

@@ -6,7 +6,11 @@ import {
   TrainerCard,
   EnergyCard,
   CardType,
-} from "@poke/shared";
+  PlayZone,
+  PlayCardMessage,
+  GameStateUpdateReason,
+  BasePlayerState,
+} from "../../poke-shared/src/types";
 
 export { Card, PokemonCard, TrainerCard, EnergyCard, CardType };
 
@@ -50,12 +54,12 @@ export interface Room {
   players: Player[]; // 参加者のプレイヤー配列
 }
 
-// Player State
-export class PlayerState {
+// Player State - BasePlayerStateインターフェースを実装
+export class PlayerState implements BasePlayerState {
   hands: Card[]; // プレイヤーの手札
   deck: Card[]; // プレイヤーのデッキ
   battleField: PokemonCard | null; // バトル場のポケモン
-  bench: PokemonCard[]; // ベンチのポケモン
+  bench: (PokemonCard | null)[]; // ベンチのポケモン（5要素固定配列）
   prizes: Card[]; // サイドカード
   discardPile: Card[]; // トラッシュ
   attachedEnergies: Map<string, EnergyCard[]>; // ポケモンに付いているエネルギー
@@ -65,7 +69,7 @@ export class PlayerState {
     this.hands = hands;
     this.deck = deck;
     this.battleField = null;
-    this.bench = [];
+    this.bench = Array(5).fill(null); // 5要素のnull配列で初期化
     this.prizes = [];
     this.discardPile = [];
     this.attachedEnergies = new Map();
@@ -92,24 +96,62 @@ export class PlayerState {
 
 
   /**
-   * カードをバトル場に出すメソッド
+   * カードをバトル場に出すメソッド（後方互換性のため保持）
    * @param cardIndex 手札のカードインデックス
    * @returns プレイしたカード（失敗時はnull）
    */
   playCard(cardIndex: number): Card | null {
+    return this.playCardToZone(cardIndex, 'battlefield');
+  }
+
+  /**
+   * カードをバトル場またはベンチに出すメソッド
+   * @param cardIndex 手札のカードインデックス
+   * @param targetZone 配置先（PlayZone型）
+   * @param benchIndex ベンチの場合のインデックス（0-4）
+   * @returns プレイしたカード（失敗時はnull）
+   */
+  playCardToZone(cardIndex: number, targetZone: PlayZone, benchIndex?: number): Card | null {
     if (cardIndex < 0 || cardIndex >= this.hands.length) {
       return null;
     }
     
     const card = this.hands[cardIndex];
-    this.hands.splice(cardIndex, 1); // 手札から削除
     
-    // ポケモンカードの場合はバトル場に配置
-    if (card.cardType === 'pokemon' && !this.battleField) {
-      this.battleField = card as PokemonCard;
+    // ポケモンカード以外は配置不可
+    if (card.cardType !== 'pokemon') {
+      return null;
     }
     
-    return card;
+    const pokemonCard = card as PokemonCard;
+    
+    if (targetZone === 'battlefield') {
+      // バトル場に既にカードがある場合は配置不可
+      if (this.battleField) {
+        return null;
+      }
+      
+      this.hands.splice(cardIndex, 1);
+      this.battleField = pokemonCard;
+      return card;
+      
+    } else if (targetZone === 'bench') {
+      // ベンチのインデックスチェック
+      if (benchIndex === undefined || benchIndex < 0 || benchIndex >= 5) {
+        return null;
+      }
+      
+      // ベンチの指定位置に既にカードがある場合は配置不可
+      if (this.bench[benchIndex]) {
+        return null;
+      }
+      
+      this.hands.splice(cardIndex, 1);
+      this.bench[benchIndex] = pokemonCard;
+      return card;
+    }
+    
+    return null;
   }
 }
 
@@ -173,6 +215,8 @@ export interface ClientToServerMessage {
   roomId?: RoomId; // join_room, turn_end, play_cardの場合のみ必要
   playerName?: string; // join_room, create_roomの場合に必要
   cardIndex?: number; // play_card用
+  targetZone?: PlayZone; // play_card用：配置先ゾーン
+  benchIndex?: number; // play_card用：ベンチの場合のインデックス（0-4）
 }
 
 // サーバー → クライアント メッセージ
@@ -227,7 +271,7 @@ export interface GameStateUpdatedMessage {
   type: "game_state_updated";
   roomId: RoomId;
   gameState: GameState;
-  reason: "turn_change" | "turn_start_draw" | "card_played" | "other";
+  reason: GameStateUpdateReason; // poke-sharedから
 }
 
 export interface TurnStartDrawMessage {

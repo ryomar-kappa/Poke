@@ -1,0 +1,104 @@
+.benchSlot {
+  width: 50px;
+  height: 70px;
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 2px;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.benchSlot.empty {
+  cursor: pointer;
+}
+
+.benchSlot.empty:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.benchSlot.dragOver {
+  border-color: rgba(0, 255, 0, 0.8) !important;
+  background: rgba(0, 255, 0, 0.2) !important;
+  box-shadow: 0 0 8px rgba(0, 255, 0, 0.3);
+  transform: scale(1.05);
+}
+
+.benchSlot.occupied {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.benchCard {
+  width: 50px;
+  height: 70px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.benchCard:hover {
+  transform: scale(1.05);
+}
+
+.cardImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.emptySlot {
+  font-size: 0.6rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+  line-height: 1.2;
+  padding: 2px;
+}
+
+/* プレイヤー/相手の区別 */
+.player.empty {
+  border-color: rgba(0, 255, 0, 0.3);
+}
+
+.player.empty:hover {
+  border-color: rgba(0, 255, 0, 0.6);
+  background: rgba(0, 255, 0, 0.1);
+}
+
+.player.occupied {
+  border-color: rgba(0, 255, 0, 0.6);
+}
+
+.opponent.empty {
+  border-color: rgba(255, 0, 0, 0.3);
+}
+
+.opponent.occupied {
+  border-color: rgba(255, 0, 0, 0.6);
+}
+
+@media (max-width: 768px) {
+  .benchSlot {
+    width: 40px;
+    height: 56px;
+  }
+  
+  .benchCard {
+    width: 40px;
+    height: 56px;
+  }
+  
+  .emptySlot {
+    font-size: 0.5rem;
+  }
+}

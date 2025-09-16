@@ -5,6 +5,7 @@ import type {
   ServerMessage,
   EventHandlers,
 } from '../types/websocket';
+import type { PlayZone } from '@poke/shared';
 
 export class WebSocketClient {
   private ws: WebSocket | null = null;
@@ -163,7 +164,7 @@ export class WebSocketClient {
     this.ws.send(JSON.stringify(message));
   }
 
-  playCard(roomId: string, cardIndex: number): void {
+  playCard(roomId: string, cardIndex: number, targetZone: PlayZone = 'battlefield', benchIndex?: number): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not connected');
     }
@@ -171,10 +172,26 @@ export class WebSocketClient {
     const message: ClientMessage = {
       type: 'play_card',
       roomId: roomId,
-      cardIndex: cardIndex
+      cardIndex: cardIndex,
+      targetZone: targetZone,
+      benchIndex: benchIndex
     };
 
     this.ws.send(JSON.stringify(message));
+  }
+
+  /**
+   * カードをバトル場にプレイ
+   */
+  playCardToBattlefield(roomId: string, cardIndex: number): void {
+    this.playCard(roomId, cardIndex, 'battlefield');
+  }
+
+  /**
+   * カードをベンチにプレイ
+   */
+  playCardToBench(roomId: string, cardIndex: number, benchIndex: number): void {
+    this.playCard(roomId, cardIndex, 'bench', benchIndex);
   }
 
   close(): void {

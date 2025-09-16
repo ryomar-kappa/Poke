@@ -10,6 +10,8 @@ import {
   selectCurrentGameState,
   selectMyBattleFieldCard,
   selectOpponentBattleFieldCard,
+  selectMyBenchCards,
+  selectOpponentBenchCards,
 } from "../../stores/gameStore";
 import { useWebSocketConnection } from "../../hooks/useWebSocketConnection";
 import styles from "./GameScreen.module.css";
@@ -35,21 +37,19 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const gameState = useGameStore(selectCurrentGameState);
   const myBattleFieldCard = useGameStore(selectMyBattleFieldCard);
   const opponentBattleFieldCard = useGameStore(selectOpponentBattleFieldCard);
+  const myBenchCards = useGameStore(selectMyBenchCards);
+  const opponentBenchCards = useGameStore(selectOpponentBenchCards);
 
   // WebSocket接続を取得
-  const { turnEnd, playCard } = useWebSocketConnection();
+  const { turnEnd } = useWebSocketConnection();
+
 
   // ターン終了ハンドラ
   const handleTurnEnd = () => {
     turnEnd(roomId!);
   };
 
-  // カードプレイハンドラー
-  const handleCardPlay = (cardIndex: number) => {
-    if (roomId) {
-      playCard(roomId, cardIndex);
-    }
-  };
+
 
   return (
     <div className={styles.gameScreen}>
@@ -81,6 +81,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             type="opponent" 
             handCount={opponentHandCount}
             battleFieldCard={opponentBattleFieldCard}
+            benchCards={opponentBenchCards}
           />
 
           {/* ゲーム中央エリア */}
@@ -94,6 +95,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   現在のプレイヤー: {gameState.currentTurnPlayerId}
                 </div>
               )}
+              {isMyTurn && (
+                <div className={styles.playHint}>
+                  💡 手札からポケモンカードをバトル場またはベンチにドラッグ&ドロップ
+                </div>
+              )}
             </div>
           </div>
 
@@ -103,6 +109,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             playerName={playerName}
             handCount={myHands.length}
             battleFieldCard={myBattleFieldCard}
+            benchCards={myBenchCards}
           />
         </div>
 
@@ -138,7 +145,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
         <HandArea 
           playerName={playerName} 
           hands={myHands}
-          onCardPlay={handleCardPlay}
         />
       </main>
 

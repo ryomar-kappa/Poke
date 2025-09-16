@@ -1,4 +1,4 @@
-import { Card, PokemonCard, TrainerCard, EnergyCard, EnergyType, PokemonType } from '@poke/shared';
+import { Card, PokemonCard, TrainerCard, EnergyCard, EnergyType, PokemonType } from '../../poke-shared/src/types';
 import { Deck } from './types';
 
 export class CardFactory {
