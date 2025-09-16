@@ -1,0 +1,12 @@
+{
+  "name": "poke-workspace",
+  "private": true,
+  "workspaces": [
+    "poke-client",
+    "poke-server", 
+    "poke-shared"
+  ],
+  "scripts": {
+    "install:all": "npm install && npm install --workspace=poke-shared && npm install --workspace=poke-server && npm install --workspace=poke-client"
+  }
+}
