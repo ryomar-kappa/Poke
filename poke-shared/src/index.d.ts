@@ -1,2 +1,2 @@
-export type { CardType, TrainerSubtype, EnergyType, PokemonType, BaseCard, PokemonCard, TrainerCard, EnergyCard, Card, CardStatistics } from './types';
+export type { CardType, TrainerSubtype, EnergyType, PokemonType, BaseCard, PokemonCard, TrainerCard, EnergyCard, Card, PlayZone, PlayCardMessage, GameStateUpdateReason, BasePlayerState, CardStatistics } from './types';
 export { isPokemonCard, isTrainerCard, isEnergyCard, getCardsByType, getPokemonCards, getTrainerCards, getEnergyCards, calculateEnergyCost, getBasicEnergyCards, getSpecialEnergyCards, findCardByName, findCardById, getCardStatistics } from './cardUtils';

@@ -16,6 +16,14 @@ export type {
   EnergyCard,
   Card,
   
+  // WebSocket通信用型
+  PlayZone,
+  PlayCardMessage,
+  GameStateUpdateReason,
+  
+  // プレイヤー状態
+  BasePlayerState,
+  
   // ユーティリティ型
   CardStatistics
 } from './types';

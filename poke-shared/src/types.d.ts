@@ -30,6 +30,37 @@ export interface EnergyCard extends BaseCard {
 }
 export type Card = PokemonCard | TrainerCard | EnergyCard;
 /**
+ * WebSocket通信用の配置対象ゾーン型
+ */
+export type PlayZone = 'battlefield' | 'bench';
+/**
+ * カード配置メッセージの拡張
+ */
+export interface PlayCardMessage {
+    type: 'play_card';
+    roomId: string;
+    cardIndex: number;
+    targetZone: PlayZone;
+    benchIndex?: number;
+}
+/**
+ * ゲーム状態更新理由の拡張
+ */
+export type GameStateUpdateReason = "turn_change" | "turn_start_draw" | "card_played_battlefield" | "card_played_bench" | "other";
+/**
+ * プレイヤー状態の共通インターフェース（サーバー・クライアント共通）
+ */
+export interface BasePlayerState {
+    hands: Card[];
+    deck: Card[];
+    battleField: PokemonCard | null;
+    bench: (PokemonCard | null)[];
+    prizes: Card[];
+    discardPile: Card[];
+    attachedEnergies: Map<string, EnergyCard[]>;
+    stadiumCard: TrainerCard | null;
+}
+/**
  * カード配列の統計情報
  */
 export interface CardStatistics {
