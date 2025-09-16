@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import BattleField from "./BattleField";
 import HandArea from "./HandArea";
 import {
@@ -9,6 +9,7 @@ import {
   selectOpponentHandCount,
   selectCurrentGameState,
 } from "../../stores/gameStore";
+import { useWebSocketConnection } from "../../hooks/useWebSocketConnection";
 import styles from "./GameScreen.module.css";
 
 interface GameScreenProps {
@@ -30,6 +31,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const myHands = useGameStore(selectMyHands);
   const opponentHandCount = useGameStore(selectOpponentHandCount);
   const gameState = useGameStore(selectCurrentGameState);
+
+  // WebSocket接続を取得
+  const { turnEnd } = useWebSocketConnection();
+
+  // ターン終了ハンドラ
+  const handleTurnEnd = () => {
+    turnEnd(roomId!);
+  };
 
   return (
     <div className={styles.gameScreen}>
@@ -103,6 +112,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
               !isMyTurn ? styles.disabled : ""
             }`}
             disabled={!isMyTurn}
+            onClick={handleTurnEnd}
           >
             ターン終了
           </button>

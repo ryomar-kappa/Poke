@@ -116,6 +116,9 @@ class PokeServer {
       case 'start_game':
         this.handleStartGame(ws, playerId);
         break;
+      case 'turn_end':
+        this.handleTurnEnd(ws, playerId, message.roomId as RoomId);
+        break;
       default:
         break;
       }
@@ -250,6 +253,31 @@ class PokeServer {
     };
     
     this.broadcastToRoom(roomId, gameStartedMessage);
+  }
+
+  // ターン終了ハンドラー
+  private handleTurnEnd(ws: WebSocket, playerId: PlayerId, roomId: RoomId): void {
+    console.log(`🔄 Turn end requested by ${playerId} in room ${roomId}`);
+    
+    // ここでターン終了の処理を行う
+    // 例: 次のプレイヤーのターンに切り替える
+    const success = this.roomManager.endPlayerTurn(roomId, playerId);
+    
+    if (success) {
+      // ルーム内の全プレイヤーに更新されたゲーム状態をブロードキャスト
+      const gameState = this.roomManager.getGameState(roomId);
+      if (gameState) {
+        const roomPlayers = this.roomManager.getRoomPlayers(roomId);
+        const gameStartedMessage: GameStartedMessage = {
+          type: 'game_started',
+          roomId: roomId,
+          players: roomPlayers.map(p => ({ playerId: p.id, playerName: p.name })),
+          gameState: gameState
+        };
+        
+        this.broadcastToRoom(roomId, gameStartedMessage);
+      }
+    }
   }
 }
 

@@ -71,6 +71,9 @@ export class WebSocketClient {
       case 'game_started':
         this.handlers.game_started?.(message);
         break;
+      case 'game_ended':
+        this.handlers.game_ended?.(message);
+        break;
       case 'error':
         this.handlers.error?.(message);
         break;
@@ -137,6 +140,19 @@ export class WebSocketClient {
 
     const message: ClientMessage = {
       type: 'start_game',
+      roomId: roomId
+    };
+
+    this.ws.send(JSON.stringify(message));
+  }
+
+  turnEnd(roomId: string): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    const message: ClientMessage = {
+      type: 'turn_end',
       roomId: roomId
     };
 

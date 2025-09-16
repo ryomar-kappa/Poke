@@ -242,9 +242,7 @@ export class RoomManager {
    */
   nextTurn(roomId: RoomId): boolean {
     const game = this.games.get(roomId);
-    if (!game || !game.gameState.isGameActive) {
-      return false;
-    }
+    if (!game) return false;
 
     const room = this.rooms.get(roomId);
     if (!room) return false;
@@ -255,6 +253,17 @@ export class RoomManager {
 
     game.gameState.currentTurnPlayerId = playerIds[nextIndex];
     return true;
+  }
+
+  /**
+   * プレイヤーのターンを終了
+   * @param roomId ルームID
+   * @param playerId 現在のプレイヤーID
+   * @returns ターン終了成功時true
+   */
+  endPlayerTurn(roomId: RoomId, playerId: PlayerId): boolean {
+    // 次のプレイヤーにターンを回す
+    return this.nextTurn(roomId);
   }
 
   /**

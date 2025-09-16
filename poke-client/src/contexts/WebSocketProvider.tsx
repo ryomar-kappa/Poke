@@ -179,6 +179,15 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           useRoomStore.getState().setGameStarted(true);
         },
 
+        game_ended: (message) => {
+          if (!mountedRef.current) {
+            return;
+          }
+
+          // ゲーム状態を更新
+          useGameStore.getState().setGameState(message.gameState);
+        },
+
         error: (message) => {
           if (!mountedRef.current) return;
           dispatch({
@@ -302,6 +311,21 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     [state.connection.status]
   );
 
+  const turnEnd = useCallback(
+    (roomId: string): void => {
+      if (!clientRef.current || state.connection.status !== "connected") {
+        return;
+      }
+
+      try {
+        clientRef.current.turnEnd(roomId);
+      } catch {
+        // Turn end failed
+      }
+    },
+    [state.connection.status]
+  );
+
   // === Derived State ===
   const isConnected = state.connection.status === "connected";
   const isConnecting = state.connection.status === "connecting";
@@ -337,6 +361,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     createRoom,
     joinRoom,
     startGame,
+    turnEnd,
     playerId,
     isConnected,
     isConnecting,

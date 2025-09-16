@@ -101,8 +101,8 @@ export interface WebSocketRoom {
 
 // クライアント → サーバー メッセージ
 export interface ClientToServerMessage {
-  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room' | 'start_game';
-  roomId?: RoomId; // join_roomの場合のみ必要
+  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room' | 'start_game' | 'turn_end';
+  roomId?: RoomId; // join_room, turn_endの場合のみ必要
   playerName?: string; // join_room, create_roomの場合に必要
 }
 
@@ -114,6 +114,7 @@ export type ServerToClientMessage =
   | RoomJoinedMessage
   | RoomsUpdateMessage
   | GameStartedMessage
+  | GameEndedMessage
   | ErrorMessage;
 
 // 個別メッセージ型定義
@@ -154,4 +155,10 @@ export interface GameStartedMessage {
 export interface ErrorMessage {
   type: 'error';
   message: string;
+}
+
+export interface GameEndedMessage {
+  type: 'game_ended';
+  roomId: RoomId;
+  gameState: GameState;
 }

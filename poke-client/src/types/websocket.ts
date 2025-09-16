@@ -36,11 +36,17 @@ export interface StartGameMessage {
   roomId: string;
 }
 
+export interface TurnEndMessage {
+  type: "turn_end";
+  roomId: string;
+}
+
 export type ClientMessage =
   | PingMessage
   | CreateRoomMessage
   | JoinRoomMessage
-  | StartGameMessage;
+  | StartGameMessage
+  | TurnEndMessage;
 
 // === 受信イベント ===
 export interface WelcomeMessage {
@@ -84,6 +90,12 @@ export interface ErrorMessage {
   timestamp: number;
 }
 
+export interface GameEndedMessage {
+  type: "game_ended";
+  roomId: string;
+  gameState: GameState;
+}
+
 export type ServerMessage =
   | WelcomeMessage
   | PongMessage
@@ -91,6 +103,7 @@ export type ServerMessage =
   | RoomJoinedMessage
   | RoomsUpdateMessage
   | GameStartedMessage
+  | GameEndedMessage
   | ErrorMessage;
 
 // === 状態管理型 ===
@@ -116,6 +129,7 @@ export interface EventHandlers {
   room_joined?: MessageHandler<RoomJoinedMessage>;
   rooms_update?: MessageHandler<RoomsUpdateMessage>;
   game_started?: MessageHandler<GameStartedMessage>;
+  game_ended?: MessageHandler<GameEndedMessage>;
   error?: MessageHandler<ErrorMessage>;
 }
 
@@ -128,6 +142,7 @@ export interface WebSocketContextValue {
   createRoom: (playerName?: string) => void;
   joinRoom: (roomId: string, playerName?: string) => void;
   startGame: (roomId: string) => void;
+  turnEnd: (roomId: string) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;
