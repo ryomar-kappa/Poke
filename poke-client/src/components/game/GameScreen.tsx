@@ -98,6 +98,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
           >
             パス
           </button>
+          <button
+            className={`${styles.turnEndButton} ${
+              !isMyTurn ? styles.disabled : ""
+            }`}
+            disabled={!isMyTurn}
+          >
+            ターン終了
+          </button>
         </div>
 
         {/* 手札エリア */}
