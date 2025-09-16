@@ -4,7 +4,7 @@
     "module": "CommonJS",
     "baseUrl": ".",
     "paths": {
-      "@poke/shared": ["../poke-shared/types"]
+      "@poke/shared": ["../poke-shared/src/types"]
     },
 
     "esModuleInterop": true,

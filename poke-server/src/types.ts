@@ -1,14 +1,11 @@
 // 型定義（サーバー内完結）
 import * as WebSocket from "ws";
+import { Card } from "@poke/shared";
+
+export { Card };
 
 export type RoomId = string;
 export type PlayerId = string;
-
-// Card Entity
-export interface Card {
-  name: string;
-  imagePath: string;
-}
 
 // Deck Entity
 export class Deck {

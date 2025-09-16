@@ -1,11 +1,8 @@
 // ゲーム関連の型定義
 // 共有型定義をインポート
-import type { Card } from "../../../poke-shared/card-types";
+import type { Card } from "@poke/shared";
 
 export type PlayerId = string;
-
-// Card Entityは共有型を使用
-export type { Card } from "../../../poke-shared/card-types";
 
 // Deck Entity
 export interface Deck {
