@@ -32,30 +32,6 @@ export interface PokemonCard extends BaseCard {
 export interface TrainerCard extends BaseCard {
   cardType: 'trainer';
   subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
-}|// トレーナーカード
-export interface TrainerCard extends BaseCard {
-  cardType: 'trainer';
-  subtype: TrainerSubtype;
 }
 
 // エネルギーカード

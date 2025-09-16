@@ -1,4 +1,5 @@
-import { Card, Deck } from './types';
+import { Card, PokemonCard, TrainerCard, EnergyCard, EnergyType, PokemonType } from '@poke/shared';
+import { Deck } from './types';
 
 export class CardFactory {
   static createSampleDeck(): Deck {
@@ -37,119 +38,329 @@ export class CardFactory {
     return new Deck(cards);
   }
 
-  createSugoiTsurizao(): Card {
-    return { name: 'すごいつりざお', imagePath: '/pokemon-cards/すごいつりざお.jpg' };
+  createSugoiTsurizao(): TrainerCard {
+    return {
+      id: 'sugoi-tsurizao-001',
+      name: 'すごいつりざお',
+      imagePath: '/pokemon-cards/すごいつりざお.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createNakayoshiPoffin(): Card {
-    return { name: 'なかよしポフィン', imagePath: '/pokemon-cards/なかよしポフィン.jpg' };
+  createNakayoshiPoffin(): TrainerCard {
+    return {
+      id: 'nakayoshi-poffin-001',
+      name: 'なかよしポフィン',
+      imagePath: '/pokemon-cards/なかよしポフィン.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createFushiginaAme(): Card {
-    return { name: 'ふしぎなアメ', imagePath: '/pokemon-cards/ふしぎなアメ.jpg' };
+  createFushiginaAme(): TrainerCard {
+    return {
+      id: 'fushigina-ame-001',
+      name: 'ふしぎなアメ',
+      imagePath: '/pokemon-cards/ふしぎなアメ.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createEnergyTsukekaé(): Card {
-    return { name: 'エネルギーつけかえ', imagePath: '/pokemon-cards/エネルギーつけかえ.jpg' };
+  createEnergyTsukekaé(): TrainerCard {
+    return {
+      id: 'energy-tsukekae-001',
+      name: 'エネルギーつけかえ',
+      imagePath: '/pokemon-cards/エネルギーつけかえ.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createCounterCatcher(): Card {
-    return { name: 'カウンターキャッチャー', imagePath: '/pokemon-cards/カウンターキャッチャー.jpg' };
+  createCounterCatcher(): TrainerCard {
+    return {
+      id: 'counter-catcher-001',
+      name: 'カウンターキャッチャー',
+      imagePath: '/pokemon-cards/カウンターキャッチャー.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createKitchikigisEx(): Card {
-    return { name: 'キチキギスex', imagePath: '/pokemon-cards/キチキギスex.jpg' };
+  createKitchikigisEx(): PokemonCard {
+    return {
+      id: 'kitchikigis-ex-001',
+      name: 'キチキギスex',
+      imagePath: '/pokemon-cards/キチキギスex.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'darkness',
+      hp: 210,
+      stage: 'ex',
+      retreatCost: 1
+    };
   }
 
-  createKirlia(): Card {
-    return { name: 'キルリア', imagePath: '/pokemon-cards/キルリア.jpg' };
+  createKirlia(): PokemonCard {
+    return {
+      id: 'kirlia-001',
+      name: 'キルリア',
+      imagePath: '/pokemon-cards/キルリア.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 90,
+      stage: 'stage1',
+      evolvesFrom: 'ラルトス',
+      retreatCost: 1
+    };
   }
 
-  createSakebushippo(): Card {
-    return { name: 'サケブシッポ', imagePath: '/pokemon-cards/サケブシッポ.jpg' };
+  createSakebushippo(): PokemonCard {
+    return {
+      id: 'sakebushippo-001',
+      name: 'サケブシッポ',
+      imagePath: '/pokemon-cards/サケブシッポ.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 70,
+      stage: 'basic',
+      retreatCost: 1
+    };
   }
 
-  createGardevoirEx(): Card {
-    return { name: 'サーナイトex', imagePath: '/pokemon-cards/サーナイトex.jpg' };
+  createGardevoirEx(): PokemonCard {
+    return {
+      id: 'gardevoir-ex-001',
+      name: 'サーナイトex',
+      imagePath: '/pokemon-cards/サーナイトex.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 230,
+      stage: 'ex',
+      evolvesFrom: 'キルリア',
+      retreatCost: 2
+    };
   }
 
-  createSecretBoxAceSpec(): Card {
-    return { name: 'シークレットボックス(ACE SPEC)', imagePath: '/pokemon-cards/シークレットボックス(ACE SPEC).jpg' };
+  createSecretBoxAceSpec(): TrainerCard {
+    return {
+      id: 'secret-box-ace-spec-001',
+      name: 'シークレットボックス(ACE SPEC)',
+      imagePath: '/pokemon-cards/シークレットボックス(ACE SPEC).jpg',
+      cardType: 'trainer',
+      subtype: 'tool'
+    };
   }
 
-  createNemona(): Card {
-    return { name: 'ナンジャモ', imagePath: '/pokemon-cards/ナンジャモ.jpg' };
+  createNemona(): TrainerCard {
+    return {
+      id: 'nemona-001',
+      name: 'ナンジャモ',
+      imagePath: '/pokemon-cards/ナンジャモ.jpg',
+      cardType: 'trainer',
+      subtype: 'supporter'
+    };
   }
 
-  createHyperBall(): Card {
-    return { name: 'ハイパーボール', imagePath: '/pokemon-cards/ハイパーボール.jpg' };
+  createHyperBall(): TrainerCard {
+    return {
+      id: 'hyper-ball-001',
+      name: 'ハイパーボール',
+      imagePath: '/pokemon-cards/ハイパーボール.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createDrifloon(): Card {
-    return { name: 'フワンテ', imagePath: '/pokemon-cards/フワンテ.jpg' };
+  createDrifloon(): PokemonCard {
+    return {
+      id: 'drifloon-001',
+      name: 'フワンテ',
+      imagePath: '/pokemon-cards/フワンテ.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 60,
+      stage: 'basic',
+      retreatCost: 1
+    };
   }
 
-  createPepper(): Card {
-    return { name: 'ペパー', imagePath: '/pokemon-cards/ペパー.jpg' };
+  createPepper(): TrainerCard {
+    return {
+      id: 'pepper-001',
+      name: 'ペパー',
+      imagePath: '/pokemon-cards/ペパー.jpg',
+      cardType: 'trainer',
+      subtype: 'supporter'
+    };
   }
 
-  createBowlTown(): Card {
-    return { name: 'ボウルタウン', imagePath: '/pokemon-cards/ボウルタウン.jpg' };
+  createBowlTown(): TrainerCard {
+    return {
+      id: 'bowl-town-001',
+      name: 'ボウルタウン',
+      imagePath: '/pokemon-cards/ボウルタウン.jpg',
+      cardType: 'trainer',
+      subtype: 'stadium'
+    };
   }
 
-  createBossCommand(): Card {
-    return { name: 'ボスの指令', imagePath: '/pokemon-cards/ボスの指令.jpg' };
+  createBossCommand(): TrainerCard {
+    return {
+      id: 'boss-command-001',
+      name: 'ボスの指令',
+      imagePath: '/pokemon-cards/ボスの指令.jpg',
+      cardType: 'trainer',
+      subtype: 'supporter'
+    };
   }
 
-  createMashimashira(): Card {
-    return { name: 'マシマシラ', imagePath: '/pokemon-cards/マシマシラ.jpg' };
+  createMashimashira(): PokemonCard {
+    return {
+      id: 'mashimashira-001',
+      name: 'マシマシラ',
+      imagePath: '/pokemon-cards/マシマシラ.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'fighting',
+      hp: 110,
+      stage: 'basic',
+      retreatCost: 2
+    };
   }
 
-  createMewEx(): Card {
-    return { name: 'ミュウex', imagePath: '/pokemon-cards/ミュウex.jpg' };
+  createMewEx(): PokemonCard {
+    return {
+      id: 'mew-ex-001',
+      name: 'ミュウex',
+      imagePath: '/pokemon-cards/ミュウex.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 180,
+      stage: 'ex',
+      retreatCost: 1
+    };
   }
 
-  createMegaDiancieEx(): Card {
-    return { name: 'メガディアンシーex', imagePath: '/pokemon-cards/メガディアンシーex.jpg' };
+  createMegaDiancieEx(): PokemonCard {
+    return {
+      id: 'mega-diancie-ex-001',
+      name: 'メガディアンシーex',
+      imagePath: '/pokemon-cards/メガディアンシーex.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'fairy',
+      hp: 210,
+      stage: 'mega',
+      retreatCost: 3
+    };
   }
 
-  createRalts(): Card {
-    return { name: 'ラルトス', imagePath: '/pokemon-cards/ラルトス.jpg' };
+  createRalts(): PokemonCard {
+    return {
+      id: 'ralts-001',
+      name: 'ラルトス',
+      imagePath: '/pokemon-cards/ラルトス.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'psychic',
+      hp: 60,
+      stage: 'basic',
+      retreatCost: 1
+    };
   }
 
-  createLilliesPikipekEx(): Card {
-    return { name: 'リーリエのピッピex', imagePath: '/pokemon-cards/リーリエのピッピex.jpg' };
+  createLilliesPikipekEx(): PokemonCard {
+    return {
+      id: 'lillies-pikipek-ex-001',
+      name: 'リーリエのピッピex',
+      imagePath: '/pokemon-cards/リーリエのピッピex.jpg',
+      cardType: 'pokemon',
+      pokemonType: 'colorless',
+      hp: 160,
+      stage: 'ex',
+      retreatCost: 1
+    };
   }
 
-  createLilliesResolve(): Card {
-    return { name: 'リーリエの決心', imagePath: '/pokemon-cards/リーリエの決心.jpg' };
+  createLilliesResolve(): TrainerCard {
+    return {
+      id: 'lillies-resolve-001',
+      name: 'リーリエの決心',
+      imagePath: '/pokemon-cards/リーリエの決心.jpg',
+      cardType: 'trainer',
+      subtype: 'supporter'
+    };
   }
 
-  createTechnicalMachineEvolution(): Card {
-    return { name: 'ワザマシン エヴォリューション', imagePath: '/pokemon-cards/ワザマシン エヴォリューション.jpg' };
+  createTechnicalMachineEvolution(): TrainerCard {
+    return {
+      id: 'technical-machine-evolution-001',
+      name: 'ワザマシン エヴォリューション',
+      imagePath: '/pokemon-cards/ワザマシン エヴォリューション.jpg',
+      cardType: 'trainer',
+      subtype: 'tool'
+    };
   }
 
-  createCourageCharm(): Card {
-    return { name: '勇気のおまもり', imagePath: '/pokemon-cards/勇気のおまもり.jpg' };
+  createCourageCharm(): TrainerCard {
+    return {
+      id: 'courage-charm-001',
+      name: '勇気のおまもり',
+      imagePath: '/pokemon-cards/勇気のおまもり.jpg',
+      cardType: 'trainer',
+      subtype: 'tool'
+    };
   }
 
-  createProfessorsResearch(): Card {
-    return { name: '博士の研究', imagePath: '/pokemon-cards/博士の研究.jpg' };
+  createProfessorsResearch(): TrainerCard {
+    return {
+      id: 'professors-research-001',
+      name: '博士の研究',
+      imagePath: '/pokemon-cards/博士の研究.jpg',
+      cardType: 'trainer',
+      subtype: 'supporter'
+    };
   }
 
-  createBasicDarknessEnergy(): Card {
-    return { name: '基本悪エネルギー', imagePath: '/pokemon-cards/基本悪エネルギー.jpg' };
+  createBasicDarknessEnergy(): EnergyCard {
+    return {
+      id: 'basic-darkness-energy-001',
+      name: '基本悪エネルギー',
+      imagePath: '/pokemon-cards/基本悪エネルギー.jpg',
+      cardType: 'energy',
+      energyType: 'darkness',
+      isBasic: true,
+      provides: ['darkness']
+    };
   }
 
-  createBasicPsychicEnergy(): Card {
-    return { name: '基本超エネルギー', imagePath: '/pokemon-cards/基本超エネルギー.jpg' };
+  createBasicPsychicEnergy(): EnergyCard {
+    return {
+      id: 'basic-psychic-energy-001',
+      name: '基本超エネルギー',
+      imagePath: '/pokemon-cards/基本超エネルギー.jpg',
+      cardType: 'energy',
+      energyType: 'psychic',
+      isBasic: true,
+      provides: ['psychic']
+    };
   }
 
-  createNightTanka(): Card {
-    return { name: '夜のタンカ', imagePath: '/pokemon-cards/夜のタンカ.jpg' };
+  createNightTanka(): TrainerCard {
+    return {
+      id: 'night-tanka-001',
+      name: '夜のタンカ',
+      imagePath: '/pokemon-cards/夜のタンカ.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 
-  createEarthenVessel(): Card {
-    return { name: '大地の器', imagePath: '/pokemon-cards/大地の器.jpg' };
+  createEarthenVessel(): TrainerCard {
+    return {
+      id: 'earthen-vessel-001',
+      name: '大地の器',
+      imagePath: '/pokemon-cards/大地の器.jpg',
+      cardType: 'trainer',
+      subtype: 'item'
+    };
   }
 }

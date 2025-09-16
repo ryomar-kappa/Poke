@@ -1,8 +1,14 @@
 // 型定義（サーバー内完結）
 import * as WebSocket from "ws";
-import { Card } from "@poke/shared";
+import {
+  Card,
+  PokemonCard,
+  TrainerCard,
+  EnergyCard,
+  CardType,
+} from "@poke/shared";
 
-export { Card };
+export { Card, PokemonCard, TrainerCard, EnergyCard, CardType };
 
 export type RoomId = string;
 export type PlayerId = string;
@@ -48,12 +54,22 @@ export interface Room {
 export class PlayerState {
   hands: Card[]; // プレイヤーの手札
   deck: Card[]; // プレイヤーのデッキ
-  battleField: Card | null; // バトル場のカード
+  battleField: PokemonCard | null; // バトル場のポケモン
+  bench: PokemonCard[]; // ベンチのポケモン
+  prizes: Card[]; // サイドカード
+  discardPile: Card[]; // トラッシュ
+  attachedEnergies: Map<string, EnergyCard[]>; // ポケモンに付いているエネルギー
+  stadiumCard: TrainerCard | null; // スタジアムカード
 
   constructor(hands: Card[] = [], deck: Card[] = []) {
     this.hands = hands;
     this.deck = deck;
-    this.battleField = null; // 初期化
+    this.battleField = null;
+    this.bench = [];
+    this.prizes = [];
+    this.discardPile = [];
+    this.attachedEnergies = new Map();
+    this.stadiumCard = null;
   }
 
   /**
@@ -73,6 +89,8 @@ export class PlayerState {
     return;
   }
 
+
+
   /**
    * カードをバトル場に出すメソッド
    * @param cardIndex 手札のカードインデックス
@@ -85,7 +103,12 @@ export class PlayerState {
     
     const card = this.hands[cardIndex];
     this.hands.splice(cardIndex, 1); // 手札から削除
-    this.battleField = card; // バトル場に配置
+    
+    // ポケモンカードの場合はバトル場に配置
+    if (card.cardType === 'pokemon' && !this.battleField) {
+      this.battleField = card as PokemonCard;
+    }
+    
     return card;
   }
 }
