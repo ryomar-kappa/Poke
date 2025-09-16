@@ -1,12 +1,12 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import BattleField from "./BattleField";
 import HandArea from "./HandArea";
 import {
   useGameStore,
   selectIsMyTurn,
   selectAmIPlayer1,
-  selectMyPlayerState,
-  selectOpponentPlayerState,
+  selectMyHands,
+  selectOpponentHandCount,
   selectCurrentGameState,
 } from "../../stores/gameStore";
 import styles from "./GameScreen.module.css";
@@ -24,16 +24,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
   playerId,
   onLeaveGame,
 }) => {
-  // gameStoreから生データのみを取得
+  // gameStoreから必要な値を取得
   const isMyTurn = useGameStore(selectIsMyTurn);
-  const amIPlayer1 = useGameStore(selectAmIPlayer1);
-  const myPlayerState = useGameStore(selectMyPlayerState);
-  const opponentPlayerState = useGameStore(selectOpponentPlayerState);
+  const amIPlayer1 = selectAmIPlayer1();
+  const myHands = useGameStore(selectMyHands);
+  const opponentHandCount = useGameStore(selectOpponentHandCount);
   const gameState = useGameStore(selectCurrentGameState);
-
-  // useMemoで派生データを計算 - 参照の安定性を保つ
-  const myHands = useMemo(() => myPlayerState.hands, [myPlayerState.hands]);
-  const opponentHandCount = useMemo(() => opponentPlayerState.hands.length, [opponentPlayerState.hands]);
 
   return (
     <div className={styles.gameScreen}>

@@ -193,6 +193,7 @@ export class RoomManager {
 
     // プレイヤー1とプレイヤー2の初期状態を作成
     const player1Deck = CardFactory.createSampleDeck();
+    player1Deck.shuffle(); // デッキをシャッフル
     const player1Hand = player1Deck.draw(7); // 7枚ドロー
     const player1State: PlayerState = {
       hands: player1Hand,
@@ -200,6 +201,7 @@ export class RoomManager {
     };
 
     const player2Deck = CardFactory.createSampleDeck();
+    player2Deck.shuffle(); // デッキをシャッフル
     const player2Hand = player2Deck.draw(7); // 7枚ドロー
     const player2State: PlayerState = {
       hands: player2Hand,

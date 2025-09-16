@@ -3,7 +3,7 @@ import type { Card } from '../../types/game';
 import styles from './HandArea.module.css';
 
 interface HandAreaProps {
-  hands?: Card[];
+  hands?: readonly Card[];
   playerName?: string;
 }
 

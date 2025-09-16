@@ -28,6 +28,13 @@ export class Deck {
     return drawnCards;
   }
 
+  shuffle(): void {
+    for (let i = this.cards.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+    }
+  }
+
   static createSampleDeck(): Deck {
     // CardFactoryは外部で呼び出される際に設定される
     return new Deck([]);
