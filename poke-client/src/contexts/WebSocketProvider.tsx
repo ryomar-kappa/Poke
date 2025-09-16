@@ -335,6 +335,21 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     [state.connection.status]
   );
 
+  const playCard = useCallback(
+    (roomId: string, cardIndex: number): void => {
+      if (!clientRef.current || state.connection.status !== "connected") {
+        return;
+      }
+
+      try {
+        clientRef.current.playCard(roomId, cardIndex);
+      } catch {
+        // Play card failed
+      }
+    },
+    [state.connection.status]
+  );
+
   // === Derived State ===
   const isConnected = state.connection.status === "connected";
   const isConnecting = state.connection.status === "connecting";
@@ -371,6 +386,7 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
     joinRoom,
     startGame,
     turnEnd,
+    playCard,
     playerId,
     isConnected,
     isConnecting,

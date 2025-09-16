@@ -262,6 +262,35 @@ export class RoomManager {
    * @param roomId ルームID
    * @returns ターン変更成功時true
    */
+  /**
+   * カードをプレイ（手札からバトル場に出す）
+   * @param roomId ルームID
+   * @param playerId プレイヤーID  
+   * @param cardIndex 手札のカードインデックス
+   * @returns プレイ成功時true
+   */
+  playCard(roomId: RoomId, playerId: PlayerId, cardIndex: number): boolean {
+    const game = this.games.get(roomId);
+    if (!game) return false;
+
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+
+    // プレイヤー1とプレイヤー2のどちらかを判定
+    const playerIds = room.players.map(p => p.id);
+    const isPlayer1 = playerIds[0] === playerId;
+
+    const playerState = isPlayer1 
+      ? game.gameState.player1State 
+      : game.gameState.player2State;
+
+    // カードをプレイ
+    const playedCard = playerState.playCard(cardIndex);
+    
+    console.log(`🎴 Player ${playerId} played card: ${playedCard?.name} from index ${cardIndex}`);
+    return playedCard !== null;
+  }
+
   nextTurn(roomId: RoomId): boolean {
     const game = this.games.get(roomId);
     if (!game) return false;

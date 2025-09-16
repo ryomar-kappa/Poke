@@ -1,0 +1,98 @@
+.battleFieldSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.areaLabel {
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.cardSlot {
+  width: 60px;
+  height: 80px;
+  border: 2px dashed rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.cardSlot:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.battleCard {
+  width: 60px;
+  height: 80px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.battleCard:hover {
+  transform: scale(1.05);
+}
+
+.cardImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.emptySlot {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* プレイヤー/相手の区別 */
+.player .cardSlot {
+  border-color: rgba(0, 255, 0, 0.4);
+}
+
+.player .cardSlot:hover {
+  border-color: rgba(0, 255, 0, 0.6);
+}
+
+.opponent .cardSlot {
+  border-color: rgba(255, 0, 0, 0.4);
+}
+
+.opponent .cardSlot:hover {
+  border-color: rgba(255, 0, 0, 0.6);
+}
+
+@media (max-width: 768px) {
+  .cardSlot {
+    width: 45px;
+    height: 60px;
+  }
+  
+  .battleCard {
+    width: 45px;
+    height: 60px;
+  }
+  
+  .areaLabel {
+    font-size: 0.7rem;
+  }
+  
+  .emptySlot {
+    font-size: 0.6rem;
+  }
+}

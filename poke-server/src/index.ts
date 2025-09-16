@@ -121,6 +121,9 @@ class PokeServer {
       case 'turn_end':
         this.handleTurnEnd(ws, playerId, message.roomId as RoomId);
         break;
+      case 'play_card':
+        this.handlePlayCard(ws, playerId, message.roomId as RoomId, message.cardIndex!);
+        break;
       default:
         break;
       }
@@ -291,6 +294,32 @@ class PokeServer {
         // デバッグ情報をログ出力
         const currentTurnPlayer = gameState.currentTurnPlayerId;
         console.log(`📊 Current turn player: ${currentTurnPlayer}`);
+      }
+    }
+  }
+
+  private handlePlayCard(ws: WebSocket, playerId: PlayerId, roomId: RoomId, cardIndex: number): void {
+    console.log(`🎴 Play card requested by ${playerId} in room ${roomId}, cardIndex: ${cardIndex}`);
+    
+    const success = this.roomManager.playCard(roomId, playerId, cardIndex);
+    
+    if (success) {
+      // 更新されたゲーム状態を取得
+      const gameState = this.roomManager.getGameState(roomId);
+      if (gameState) {
+        const roomPlayers = this.roomManager.getRoomPlayers(roomId);
+        
+        // ゲーム状態更新をブロードキャスト
+        const gameStateUpdatedMessage: GameStateUpdatedMessage = {
+          type: 'game_state_updated',
+          roomId: roomId,
+          gameState: gameState,
+          reason: 'card_played'
+        };
+        
+        this.broadcastToRoom(roomId, gameStateUpdatedMessage);
+        
+        console.log(`📊 Card played successfully by ${playerId}`);
       }
     }
   }

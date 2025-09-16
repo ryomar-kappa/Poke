@@ -163,6 +163,20 @@ export class WebSocketClient {
     this.ws.send(JSON.stringify(message));
   }
 
+  playCard(roomId: string, cardIndex: number): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      throw new Error('WebSocket is not connected');
+    }
+
+    const message: ClientMessage = {
+      type: 'play_card',
+      roomId: roomId,
+      cardIndex: cardIndex
+    };
+
+    this.ws.send(JSON.stringify(message));
+  }
+
   close(): void {
     this.cleanup();
     

@@ -98,3 +98,25 @@ export const selectAmIPlayer1 = () => {
   if (!myPlayerId || !player1Id) return false;
   return GameStateUtils.isPlayer1(myPlayerId, player1Id);
 };
+
+export const selectMyBattleFieldCard = (state: GameStoreState) => {
+  const gameState = state.currentGameState;
+  const myPlayerId = getMyPlayerId();
+  const player1Id = getPlayer1Id();
+  
+  if (!gameState || !myPlayerId || !player1Id) return null;
+  
+  const playerState = GameStateUtils.getMyPlayerState(gameState, myPlayerId, player1Id);
+  return playerState?.battleField || null;
+};
+
+export const selectOpponentBattleFieldCard = (state: GameStoreState) => {
+  const gameState = state.currentGameState;
+  const myPlayerId = getMyPlayerId();
+  const player1Id = getPlayer1Id();
+  
+  if (!gameState || !myPlayerId || !player1Id) return null;
+  
+  const playerState = GameStateUtils.getOpponentPlayerState(gameState, myPlayerId, player1Id);
+  return playerState?.battleField || null;
+};

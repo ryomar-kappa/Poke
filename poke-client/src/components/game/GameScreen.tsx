@@ -8,6 +8,8 @@ import {
   selectMyHands,
   selectOpponentHandCount,
   selectCurrentGameState,
+  selectMyBattleFieldCard,
+  selectOpponentBattleFieldCard,
 } from "../../stores/gameStore";
 import { useWebSocketConnection } from "../../hooks/useWebSocketConnection";
 import styles from "./GameScreen.module.css";
@@ -31,13 +33,22 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const myHands = useGameStore(selectMyHands);
   const opponentHandCount = useGameStore(selectOpponentHandCount);
   const gameState = useGameStore(selectCurrentGameState);
+  const myBattleFieldCard = useGameStore(selectMyBattleFieldCard);
+  const opponentBattleFieldCard = useGameStore(selectOpponentBattleFieldCard);
 
   // WebSocket接続を取得
-  const { turnEnd } = useWebSocketConnection();
+  const { turnEnd, playCard } = useWebSocketConnection();
 
   // ターン終了ハンドラ
   const handleTurnEnd = () => {
     turnEnd(roomId!);
+  };
+
+  // カードプレイハンドラー
+  const handleCardPlay = (cardIndex: number) => {
+    if (roomId) {
+      playCard(roomId, cardIndex);
+    }
   };
 
   return (
@@ -66,7 +77,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
       <main className={styles.gameArea}>
         <div className={styles.gameBoard}>
           {/* 相手陣 */}
-          <BattleField type="opponent" handCount={opponentHandCount} />
+          <BattleField 
+            type="opponent" 
+            handCount={opponentHandCount}
+            battleFieldCard={opponentBattleFieldCard}
+          />
 
           {/* ゲーム中央エリア */}
           <div className={styles.centerArea}>
@@ -87,6 +102,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             type="player"
             playerName={playerName}
             handCount={myHands.length}
+            battleFieldCard={myBattleFieldCard}
           />
         </div>
 
@@ -119,7 +135,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
         </div>
 
         {/* 手札エリア */}
-        <HandArea playerName={playerName} hands={myHands} />
+        <HandArea 
+          playerName={playerName} 
+          hands={myHands}
+          onCardPlay={handleCardPlay}
+        />
       </main>
 
       <footer className={styles.footer}>

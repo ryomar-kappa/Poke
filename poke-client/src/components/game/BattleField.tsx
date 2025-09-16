@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Card } from '../../types/game';
 import BattleArea from './BattleArea';
 import styles from './BattleField.module.css';
 
@@ -6,9 +7,10 @@ interface BattleFieldProps {
   type: 'player' | 'opponent';
   playerName?: string;
   handCount?: number;
+  battleFieldCard?: Card | null;
 }
 
-const BattleField: React.FC<BattleFieldProps> = ({ type, playerName, handCount }) => {
+const BattleField: React.FC<BattleFieldProps> = ({ type, playerName, handCount, battleFieldCard }) => {
   const isPlayer = type === 'player';
   
   return (
@@ -24,7 +26,7 @@ const BattleField: React.FC<BattleFieldProps> = ({ type, playerName, handCount }
         )}
       </div>
       <div className={styles.fieldContent}>
-        <BattleArea type={type} />
+        <BattleArea type={type} battleFieldCard={battleFieldCard} />
       </div>
     </div>
   );

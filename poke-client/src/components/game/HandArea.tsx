@@ -5,9 +5,15 @@ import styles from './HandArea.module.css';
 interface HandAreaProps {
   hands?: readonly Card[];
   playerName?: string;
+  onCardPlay?: (cardIndex: number) => void;
 }
 
-const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName }) => {
+const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName, onCardPlay }) => {
+  const handleCardClick = (cardIndex: number) => {
+    if (onCardPlay) {
+      onCardPlay(cardIndex);
+    }
+  };
   return (
     <div className={styles.handArea}>
       <div className={styles.handHeader}>
@@ -26,7 +32,7 @@ const HandArea: React.FC<HandAreaProps> = ({ hands = [], playerName }) => {
             <div 
               key={`${card.name}-${index}`}
               className={styles.card}
-              onClick={() => {}}
+              onClick={() => handleCardClick(index)}
             >
               <div className={styles.cardImage}>
                 {card.imagePath ? (

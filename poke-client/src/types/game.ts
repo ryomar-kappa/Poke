@@ -1,12 +1,11 @@
 // ゲーム関連の型定義
+// 共有型定義をインポート
+import type { Card } from "../../../poke-shared/card-types";
 
 export type PlayerId = string;
 
-// Card Entity
-export interface Card {
-  name: string; // カード名
-  imagePath: string; // 画像パス
-}
+// Card Entityは共有型を使用
+export type { Card } from "../../../poke-shared/card-types";
 
 // Deck Entity
 export interface Deck {
@@ -38,6 +37,7 @@ export const DeckUtils = {
 export interface PlayerState {
   hands: Card[]; // プレイヤーの手札
   deck: Card[]; // プレイヤーのデッキ
+  battleField: Card | null; // バトル場のカード
 }
 
 // Game State

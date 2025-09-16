@@ -41,12 +41,19 @@ export interface TurnEndMessage {
   roomId: string;
 }
 
+export interface PlayCardMessage {
+  type: "play_card";
+  roomId: string;
+  cardIndex: number;
+}
+
 export type ClientMessage =
   | PingMessage
   | CreateRoomMessage
   | JoinRoomMessage
   | StartGameMessage
-  | TurnEndMessage;
+  | TurnEndMessage
+  | PlayCardMessage;
 
 // === 受信イベント ===
 export interface WelcomeMessage {
@@ -152,6 +159,7 @@ export interface WebSocketContextValue {
   joinRoom: (roomId: string, playerName?: string) => void;
   startGame: (roomId: string) => void;
   turnEnd: (roomId: string) => void;
+  playCard: (roomId: string, cardIndex: number) => void;
   playerId: string | null;
   isConnected: boolean;
   isConnecting: boolean;

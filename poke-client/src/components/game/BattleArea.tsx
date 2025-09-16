@@ -1,20 +1,18 @@
 import React from 'react';
+import type { Card } from '../../types/game';
+import BattleFieldSlot from './BattleFieldSlot';
 import styles from './BattleArea.module.css';
 
 interface BattleAreaProps {
   type: 'player' | 'opponent';
+  battleFieldCard?: Card | null;
 }
 
-const BattleArea: React.FC<BattleAreaProps> = ({ type }) => {
+const BattleArea: React.FC<BattleAreaProps> = ({ type, battleFieldCard }) => {
   const isOpponent = type === 'opponent';
   
   const battleFieldElement = (
-    <div className={styles.battleField}>
-      <div className={styles.areaLabel}>バトル場</div>
-      <div className={styles.cardSlot}>
-        {/* バトル中のポケモン */}
-      </div>
-    </div>
+    <BattleFieldSlot battleFieldCard={battleFieldCard} type={type} />
   );
 
   const benchElement = (

@@ -6,8 +6,8 @@ export type PlayerId = string;
 
 // Card Entity
 export interface Card {
-  name: string; // カード名
-  imagePath: string; // 画像パス
+  name: string;
+  imagePath: string;
 }
 
 // Deck Entity
@@ -51,10 +51,12 @@ export interface Room {
 export class PlayerState {
   hands: Card[]; // プレイヤーの手札
   deck: Card[]; // プレイヤーのデッキ
+  battleField: Card | null; // バトル場のカード
 
   constructor(hands: Card[] = [], deck: Card[] = []) {
     this.hands = hands;
     this.deck = deck;
+    this.battleField = null; // 初期化
   }
 
   /**
@@ -72,6 +74,22 @@ export class PlayerState {
       this.hands.push(drawnCard);
     }
     return;
+  }
+
+  /**
+   * カードをバトル場に出すメソッド
+   * @param cardIndex 手札のカードインデックス
+   * @returns プレイしたカード（失敗時はnull）
+   */
+  playCard(cardIndex: number): Card | null {
+    if (cardIndex < 0 || cardIndex >= this.hands.length) {
+      return null;
+    }
+    
+    const card = this.hands[cardIndex];
+    this.hands.splice(cardIndex, 1); // 手札から削除
+    this.battleField = card; // バトル場に配置
+    return card;
   }
 }
 
@@ -130,9 +148,11 @@ export interface ClientToServerMessage {
     | "join_room"
     | "leave_room"
     | "start_game"
-    | "turn_end";
-  roomId?: RoomId; // join_room, turn_endの場合のみ必要
+    | "turn_end"
+    | "play_card"; // 追加
+  roomId?: RoomId; // join_room, turn_end, play_cardの場合のみ必要
   playerName?: string; // join_room, create_roomの場合に必要
+  cardIndex?: number; // play_card用
 }
 
 // サーバー → クライアント メッセージ
