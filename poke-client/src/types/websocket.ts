@@ -83,6 +83,13 @@ export interface GameStartedMessage {
   gameState: GameState;
 }
 
+export interface GameStateUpdatedMessage {
+  type: "game_state_updated";
+  roomId: string;
+  gameState: GameState;
+  reason: 'turn_change' | 'turn_start_draw' | 'card_played' | 'other';
+}
+
 export interface ErrorMessage {
   type: "error";
   message: string;
@@ -103,6 +110,7 @@ export type ServerMessage =
   | RoomJoinedMessage
   | RoomsUpdateMessage
   | GameStartedMessage
+  | GameStateUpdatedMessage
   | GameEndedMessage
   | ErrorMessage;
 
@@ -129,6 +137,7 @@ export interface EventHandlers {
   room_joined?: MessageHandler<RoomJoinedMessage>;
   rooms_update?: MessageHandler<RoomsUpdateMessage>;
   game_started?: MessageHandler<GameStartedMessage>;
+  game_state_updated?: MessageHandler<GameStateUpdatedMessage>;
   game_ended?: MessageHandler<GameEndedMessage>;
   error?: MessageHandler<ErrorMessage>;
 }

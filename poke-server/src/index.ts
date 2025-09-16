@@ -15,6 +15,8 @@ import {
   RoomJoinedMessage,
   RoomsUpdateMessage,
   GameStartedMessage,
+  GameStateUpdatedMessage,
+  TurnStartDrawMessage,
   Player
 } from './types';
 
@@ -233,6 +235,14 @@ class PokeServer {
     });
   }
 
+  // ルーム内の特定のプレイヤーにメッセージ送信
+  private sendToPlayer(playerId: PlayerId, message: ServerToClientMessage): void {
+    const playerWs = this.playerConnections.get(playerId);
+    if (playerWs) {
+      this.sendMessage(playerWs, message);
+    }
+  }
+
   // ゲーム開始ハンドラー
   private handleStartGame(ws: WebSocket, playerId: PlayerId): void {
     const roomId = this.roomManager.getPlayerRoom(playerId);
@@ -255,27 +265,35 @@ class PokeServer {
     this.broadcastToRoom(roomId, gameStartedMessage);
   }
 
-  // ターン終了ハンドラー
+  // ターン終了ハンドラー（ドロー処理含む）
   private handleTurnEnd(ws: WebSocket, playerId: PlayerId, roomId: RoomId): void {
     console.log(`🔄 Turn end requested by ${playerId} in room ${roomId}`);
     
-    // ここでターン終了の処理を行う
-    // 例: 次のプレイヤーのターンに切り替える
+    // ターン終了の処理を実行（内部で自動ドロー処理も実行される）
     const success = this.roomManager.endPlayerTurn(roomId, playerId);
     
     if (success) {
-      // ルーム内の全プレイヤーに更新されたゲーム状態をブロードキャスト
+      // 更新されたゲーム状態を取得
       const gameState = this.roomManager.getGameState(roomId);
       if (gameState) {
         const roomPlayers = this.roomManager.getRoomPlayers(roomId);
-        const gameStartedMessage: GameStartedMessage = {
-          type: 'game_started',
+        
+        // ゲーム状態更新をブロードキャスト
+        const gameStateUpdatedMessage: GameStateUpdatedMessage = {
+          type: 'game_state_updated',
           roomId: roomId,
-          players: roomPlayers.map(p => ({ playerId: p.id, playerName: p.name })),
-          gameState: gameState
+          gameState: gameState,
+          reason: 'turn_change'
         };
         
-        this.broadcastToRoom(roomId, gameStartedMessage);
+        this.broadcastToRoom(roomId, gameStateUpdatedMessage);
+        
+        // デバッグ情報をログ出力
+        const currentTurnPlayer = gameState.currentTurnPlayerId;
+        const debugInfo = this.roomManager.getPlayerDebugInfo(roomId, currentTurnPlayer);
+        if (debugInfo) {
+          console.log(`📊 Player ${currentTurnPlayer} status: Hand=${debugInfo.handCount}, Deck=${debugInfo.deckCount}, Turn=${debugInfo.isCurrentTurn}`);
+        }
       }
     }
   }

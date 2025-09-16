@@ -1,5 +1,5 @@
 // 型定義（サーバー内完結）
-import * as WebSocket from 'ws';
+import * as WebSocket from "ws";
 
 export type RoomId = string;
 export type PlayerId = string;
@@ -17,14 +17,14 @@ export class Deck {
   draw(count: number): Card[] {
     const drawnCards: Card[] = [];
     const drawCount = Math.min(count, this.cards.length);
-    
+
     for (let i = 0; i < drawCount; i++) {
       const card = this.cards.shift();
       if (card) {
         drawnCards.push(card);
       }
     }
-    
+
     return drawnCards;
   }
 
@@ -48,9 +48,31 @@ export interface Room {
 }
 
 // Player State
-export interface PlayerState {
+export class PlayerState {
   hands: Card[]; // プレイヤーの手札
   deck: Card[]; // プレイヤーのデッキ
+
+  constructor(hands: Card[] = [], deck: Card[] = []) {
+    this.hands = hands;
+    this.deck = deck;
+  }
+
+  /**
+   * デッキから1枚カードをドローして手札に追加
+   * @returns ドローしたカード（デッキが空の場合はundefined）
+   */
+  draw(): void {
+    if (this.deck.length === 0) {
+      // TODO:敗北処理を実装する
+      return;
+    }
+
+    const drawnCard = this.deck.shift();
+    if (drawnCard) {
+      this.hands.push(drawnCard);
+    }
+    return;
+  }
 }
 
 // Game State
@@ -101,64 +123,88 @@ export interface WebSocketRoom {
 
 // クライアント → サーバー メッセージ
 export interface ClientToServerMessage {
-  type: 'ping' | 'create_room' | 'get_rooms' | 'join_room' | 'leave_room' | 'start_game' | 'turn_end';
+  type:
+    | "ping"
+    | "create_room"
+    | "get_rooms"
+    | "join_room"
+    | "leave_room"
+    | "start_game"
+    | "turn_end";
   roomId?: RoomId; // join_room, turn_endの場合のみ必要
   playerName?: string; // join_room, create_roomの場合に必要
 }
 
 // サーバー → クライアント メッセージ
-export type ServerToClientMessage = 
+export type ServerToClientMessage =
   | WelcomeMessage
   | PongMessage
   | RoomCreatedMessage
   | RoomJoinedMessage
   | RoomsUpdateMessage
   | GameStartedMessage
+  | GameStateUpdatedMessage
   | GameEndedMessage
+  | TurnStartDrawMessage
   | ErrorMessage;
 
 // 個別メッセージ型定義
 export interface WelcomeMessage {
-  type: 'welcome';
+  type: "welcome";
   clientId: PlayerId;
   message: string;
 }
 
 export interface PongMessage {
-  type: 'pong';
+  type: "pong";
   timestamp: number;
 }
 
 export interface RoomCreatedMessage {
-  type: 'room_created';
+  type: "room_created";
   roomId: RoomId;
 }
 
 export interface RoomJoinedMessage {
-  type: 'room_joined';
+  type: "room_joined";
   roomId: RoomId;
   players: WebSocketPlayer[]; // ルーム内の全プレイヤー
 }
 
 export interface RoomsUpdateMessage {
-  type: 'rooms_update';
+  type: "rooms_update";
   rooms: WebSocketRoom[];
 }
 
 export interface GameStartedMessage {
-  type: 'game_started';
+  type: "game_started";
   roomId: RoomId;
   players: WebSocketPlayer[]; // プレイヤー情報配列
   gameState: GameState;
 }
 
+export interface GameStateUpdatedMessage {
+  type: "game_state_updated";
+  roomId: RoomId;
+  gameState: GameState;
+  reason: "turn_change" | "turn_start_draw" | "card_played" | "other";
+}
+
+export interface TurnStartDrawMessage {
+  type: "turn_start_draw";
+  roomId: RoomId;
+  playerId: PlayerId;
+  drawnCards: Card[]; // ドローしたカード（自分のターンの場合のみ具体的なカード情報）
+  drawnCardCount: number; // ドローした枚数（相手ターンの場合）
+}
+
 export interface ErrorMessage {
-  type: 'error';
+  type: "error";
   message: string;
 }
 
 export interface GameEndedMessage {
-  type: 'game_ended';
+  type: "game_ended";
   roomId: RoomId;
   gameState: GameState;
 }

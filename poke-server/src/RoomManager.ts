@@ -8,8 +8,9 @@ import {
   Card,
   PlayerState,
   WebSocketRoom,
-} from './types';
-import { CardFactory } from './CardFactory';
+  Deck,
+} from "./types";
+import { CardFactory } from "./CardFactory";
 
 /**
  * ルーム管理クラス
@@ -166,7 +167,7 @@ export class RoomManager {
     playerCount: number;
     rooms: RoomId[];
     players: PlayerId[];
-    } {
+  } {
     return {
       roomCount: this.rooms.size,
       playerCount: this.playerRooms.size,
@@ -195,18 +196,12 @@ export class RoomManager {
     const player1Deck = CardFactory.createSampleDeck();
     player1Deck.shuffle(); // デッキをシャッフル
     const player1Hand = player1Deck.draw(7); // 7枚ドロー
-    const player1State: PlayerState = {
-      hands: player1Hand,
-      deck: player1Deck.cards, // ドローした後の残りのデッキ
-    };
+    const player1State = new PlayerState(player1Hand, player1Deck.cards);
 
     const player2Deck = CardFactory.createSampleDeck();
     player2Deck.shuffle(); // デッキをシャッフル
     const player2Hand = player2Deck.draw(7); // 7枚ドロー
-    const player2State: PlayerState = {
-      hands: player2Hand,
-      deck: player2Deck.cards, // ドローした後の残りのデッキ
-    };
+    const player2State = new PlayerState(player2Hand, player2Deck.cards);
 
     // ゲームを作成
     const gameId = `game_${this.gameIdCounter++}`;
@@ -236,6 +231,33 @@ export class RoomManager {
   }
 
   /**
+   * ターン開始時の自動ドロー処理
+   * @param roomId ルームID
+   * @param playerId ターンを開始するプレイヤーID
+   * @returns ドローしたカード（デッキが空の場合は空配列）
+   */
+  private performTurnStartDraw(roomId: RoomId, playerId: PlayerId): void {
+    const game = this.games.get(roomId);
+    if (!game) return undefined;
+
+    const room = this.rooms.get(roomId);
+    if (!room) return undefined;
+
+    // プレイヤー1とプレイヤー2のどちらかを判定
+    const playerIds = room.players.map((p) => p.id);
+    const isPlayer1 = playerIds[0] === playerId;
+
+    const playerState = isPlayer1
+      ? game.gameState.player1State
+      : game.gameState.player2State;
+
+    // PlayerStateのdrawメソッドを使用
+    playerState.draw();
+
+    return;
+  }
+
+  /**
    * ターン終了（次のプレイヤーにターンを回す）
    * @param roomId ルームID
    * @returns ターン変更成功時true
@@ -250,8 +272,17 @@ export class RoomManager {
     const playerIds = room.players.map((p) => p.id);
     const currentIndex = playerIds.indexOf(game.gameState.currentTurnPlayerId);
     const nextIndex = (currentIndex + 1) % playerIds.length;
+    const nextPlayerId = playerIds[nextIndex];
 
-    game.gameState.currentTurnPlayerId = playerIds[nextIndex];
+    // ターンを変更
+    game.gameState.currentTurnPlayerId = nextPlayerId;
+
+    // 新しいターンのプレイヤーに1枚ドローさせる
+    this.performTurnStartDraw(roomId, nextPlayerId);
+
+    console.log(
+      `🔄 Turn changed from ${playerIds[currentIndex]} to ${nextPlayerId}`
+    );
     return true;
   }
 
@@ -262,7 +293,7 @@ export class RoomManager {
    * @returns ターン終了成功時true
    */
   endPlayerTurn(roomId: RoomId, playerId: PlayerId): boolean {
-    // 次のプレイヤーにターンを回す
+    // 次のプレイヤーにターンを回す（自動ドロー含む）
     return this.nextTurn(roomId);
   }
 
