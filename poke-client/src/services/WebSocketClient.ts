@@ -31,6 +31,7 @@ export class WebSocketClient {
         this.ws.onmessage = (event) => {
           try {
             const message: ServerMessage = JSON.parse(event.data);
+            console.log('WebSocket event received:', message);
             this.handleMessage(message);
           } catch {
             // Failed to parse WebSocket message
@@ -73,6 +74,9 @@ export class WebSocketClient {
         break;
       case 'game_ended':
         this.handlers.game_ended?.(message);
+        break;
+      case 'game_state_updated':
+        this.handlers.game_state_updated?.(message);
         break;
       case 'error':
         this.handlers.error?.(message);

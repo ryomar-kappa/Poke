@@ -188,6 +188,15 @@ export function WebSocketProvider({ children, url }: WebSocketProviderProps) {
           useGameStore.getState().setGameState(message.gameState);
         },
 
+        game_state_updated: (message) => {
+          if (!mountedRef.current) {
+            return;
+          }
+
+          // ゲーム状態を更新
+          useGameStore.getState().setGameState(message.gameState);
+        },
+
         error: (message) => {
           if (!mountedRef.current) return;
           dispatch({

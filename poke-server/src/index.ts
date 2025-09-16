@@ -290,10 +290,7 @@ class PokeServer {
         
         // デバッグ情報をログ出力
         const currentTurnPlayer = gameState.currentTurnPlayerId;
-        const debugInfo = this.roomManager.getPlayerDebugInfo(roomId, currentTurnPlayer);
-        if (debugInfo) {
-          console.log(`📊 Player ${currentTurnPlayer} status: Hand=${debugInfo.handCount}, Deck=${debugInfo.deckCount}, Turn=${debugInfo.isCurrentTurn}`);
-        }
+        console.log(`📊 Current turn player: ${currentTurnPlayer}`);
       }
     }
   }
