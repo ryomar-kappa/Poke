@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Card } from '../../types/game';
+import type { Card } from '@poke/shared';
 import styles from './BattleFieldSlot.module.css';
 
 interface BattleFieldSlotProps {

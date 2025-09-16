@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { GameState, Card } from "../types/game";
+import type { GameState } from "../types/game";
+import type { Card } from "@poke/shared";
 import { GameStateUtils } from "../types/game";
 import { usePlayerStore } from "./playerStore";
 import { useRoomStore } from "./roomStore";

@@ -1,6 +1,8 @@
 // ゲーム関連の型定義
-// 共有型定義をインポート
 import type { Card } from "@poke/shared";
+
+// Card型を再エクスポート
+export type { Card } from "@poke/shared";
 
 export type PlayerId = string;
 
